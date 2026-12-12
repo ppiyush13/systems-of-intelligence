@@ -1,0 +1,17 @@
+[project]
+name = "systems-of-intelligence"
+version = "0.1.0"
+description = "Ground segment scaffolding for the Space Race sim"
+requires-python = ">=3.11"
+dependencies = [
+  "aiohttp>=3.9",
+  "websockets>=12",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

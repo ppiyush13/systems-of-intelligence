@@ -1,0 +1,30 @@
+apiVersion: 2024-03-01
+location: westus3
+name: spacerace-ground
+properties:
+  managedEnvironmentId: /subscriptions/REPLACE/resourceGroups/hack-rg/providers/Microsoft.App/managedEnvironments/spacerace-env
+  configuration:
+    minReplicas: 1
+    maxReplicas: 1
+    secrets:
+      - name: spacerace-token
+        value: REPLACE
+      - name: anthropic-key
+        value: REPLACE
+  template:
+    containers:
+      - name: ingestor
+        image: REPLACE.azurecr.io/spacerace-ground:latest
+        env:
+          - name: SPACERACE_API_URL
+            value: REPLACE
+          - name: SPACERACE_API_TOKEN
+            secretRef: spacerace-token
+          - name: SPACERACE_DB
+            value: /data/state.db
+        volumeMounts:
+          - volumeName: data
+            mountPath: /data
+    volumes:
+      - name: data
+        storageType: EmptyDir
