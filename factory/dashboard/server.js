@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude-console");
-const PORT = Number(process.env.DASHBOARD_PORT ?? 8788);
+const PORT = Number(process.env.DASHBOARD_PORT ?? 13000);
 const STATUS_URL = process.env.RECORDER_STATUS_URL ?? "http://127.0.0.1:8081";
 const MATCH_URL = process.env.MATCH_URL ?? "https://space-race.durableintel.com";
 const DIRS = ["todo", "in-progress", "in-review", "blocked", "done"];

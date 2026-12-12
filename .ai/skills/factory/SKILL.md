@@ -261,7 +261,7 @@ wasteful. More managers means more Fable sessions on the same $500 credit.
 
 `factory/scripts/supervisor.sh` runs in tmux session `factory-supervisor` and:
 
-- reads `http://127.0.0.1:8788/api/state` every 60s
+- reads `http://127.0.0.1:13000/api/state` every 60s
 - starts `auto-mgr-*` sessions for todo tasks with no orchestrator
 - gives each manager at most 2 tasks
 - stops its own sessions once their tasks are in `done` (5 min grace)

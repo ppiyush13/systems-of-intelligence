@@ -7,7 +7,7 @@
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-STATE_URL=${STATE_URL:-http://127.0.0.1:8788/api/state}
+STATE_URL=${STATE_URL:-http://127.0.0.1:13000/api/state}
 LOG="$ROOT/runtime/watch/supervisor.log"
 mkdir -p "$ROOT/runtime/watch"
 
