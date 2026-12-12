@@ -58,9 +58,16 @@ loop posts actions.
 - Merges only through `factory/scripts/merge.sh`.
 - No secrets in git or in chat.
 
+## Factory commands
+
+- OpenCode: `/run-factory` (manager agent).
+- Claude Code: `claude --agent manager`, then `/run-factory`.
+- `run factory` = smoke `S1`; `run factory all` = full board.
+
 ## Next
 
-1. Tomorrow: register company, set cloud env, scale to 1, verify `/status`.
+1. Run the `S1` smoke through the factory, then `run factory all`.
+2. Tomorrow: register company, set cloud env, scale to 1, verify `/status`.
 2. Control policy: fuel, launch, sell (T5).
 3. Porkchop planner (T3) and ascent alignment (T4).
 4. Claude strategy layer and Durable workflows (blocked on keys).

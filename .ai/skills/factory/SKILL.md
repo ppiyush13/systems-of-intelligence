@@ -152,3 +152,14 @@ Limits live in `~/.claude/settings.json`:
 Nesting (5), session concurrency (1000), and workflow concurrency (256) are
 separate knobs. Raise workflow concurrency only for scripted workflows; it is
 not subagent nesting.
+
+### Factory commands
+
+- OpenCode TUI: `/run-factory` (selects the `manager` agent).
+- Claude Code: start `claude --agent manager`, then `/run-factory`.
+- `run factory` = smoke task `S1` only.
+- `run factory all` = every todo task.
+- `run factory T1,T2` = those tasks.
+
+`S1` is a safe end-to-end smoke: a worker writes `docs/factory-smoke.md`, the
+orchestrator reviews and merges it, and the task lands in `done/`.
