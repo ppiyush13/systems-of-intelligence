@@ -1,0 +1,8 @@
+node_modules
+.git
+.venv
+runtime
+worktrees
+board
+resources
+.infrastructure
