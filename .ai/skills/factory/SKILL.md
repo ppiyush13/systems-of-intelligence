@@ -242,3 +242,17 @@ factory/scripts/dashboard.sh        # http://127.0.0.1:8788
 Shows board columns, match tick/paused state, recorder packets/cash/weather,
 and the latest manager/orchestrator/worker sessions with model and status.
 It reads `~/.claude-console` transcripts and never writes.
+
+### Multiple managers
+
+Start one manager per disjoint task list:
+
+```bash
+factory/scripts/managers.sh "T3,T4" "R1,R2" "T2,V1"
+tmux ls
+tmux attach -t mgr1
+```
+
+Each argument is one manager; each manager dispatches exactly those tasks.
+Claims are atomic and merges are serialized, so overlapping lists are safe but
+wasteful. More managers means more Fable sessions on the same $500 credit.

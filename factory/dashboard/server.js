@@ -153,7 +153,7 @@ function readManagers() {
   const active = managers
     .filter((m) => m.orchestrators.length || m.workers.length)
     .sort((a, b) => b.mtime - a.mtime)
-    .slice(0, 3);
+    .slice(0, 5);
 
   const counts = {
     managers: active.length,
