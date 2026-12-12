@@ -8,8 +8,8 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-const CFG = { FLOOR: 1_000_000, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 14, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
-  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v2", PREFIX: "beamer" };
+const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 0, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
+  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v3", PREFIX: "beamer" };
 const base = "https://space-race.durableintel.com";
 const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
 const db = new DatabaseSync("runtime/local/state.db", { readOnly: true });
@@ -42,9 +42,9 @@ async function reconcile(tick) {
   if (!j?.company) return;
   const acts = [];
   const progs = Object.values(j.company.site_autonomy_programs ?? {}).map((x) => x.name);
-  for (const [name, file] of [["compute_sat_v4", "ground/flight/onboard/compute_sat_v4.py"], ["beamer_sat_v2", "ground/flight/onboard/beamer_sat.py"]])
+  for (const [name, file] of [["compute_sat_v4", "ground/flight/onboard/compute_sat_v4.py"], ["beamer_sat_v3", "ground/flight/onboard/beamer_sat_v3.py"]])
     if (!progs.includes(name)) acts.push({ kind: "upload_site_autonomy", name, source: fs.readFileSync(file, "utf8") });
-  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v2" : /^zg/.test(label) ? "zg_factory_v1" : "compute_sat_v4");
+  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v3" : /^zg/.test(label) ? "zg_factory_v1" : "compute_sat_v4");
   const idOf = (name) => Object.values(j.company.site_autonomy_programs ?? {}).filter((x) => x.name === name).map((x) => x.id);
   for (const k of Object.values(j.payload_kits ?? {})) if (k.node_id === "leo_return") {
     acts.push({ kind: "deploy_kit", kit_id: k.id, label: k.label }, { kind: "bind_site_autonomy", assembly_id: k.label, program_id: progFor(k.label) },
@@ -64,11 +64,29 @@ async function reconcile(tick) {
   else log(`RECONCILE ok: nev ${Math.round(j.score?.net_economic_value)} spares av ${(inv.avionics ?? 0).toFixed(2)} parts ${(inv.structural_parts ?? 0).toFixed(0)}`);
 }
 
+// 6. storefront: accept incoming paid proposals for our listed software/blueprints/parts (zero-capital revenue).
+//    Only contracts where we are the counterparty (we receive the payment); never accepts anything that makes us pay.
+let lastStore = 0; const seenContracts = new Set();
+async function storefront(tick) {
+  if (tick - lastStore < 8) return; lastStore = tick;
+  let j; try { j = await (await fetch(base + "/v1/p2p/contracts", { headers: { authorization: `Bearer ${tok}` } })).json(); } catch { return; }
+  for (const c of j.contracts ?? []) {
+    const id = c.id ?? c.contract_id; if (!id || seenContracts.has(id)) continue; seenContracts.add(id);
+    log(`CONTRACT seen ${JSON.stringify(c).slice(0, 400)}`);
+    const kind = c.terms?.kind, open = /propos|pending|open/i.test(String(c.status ?? c.state ?? ""));
+    const weGetPaid = (c.counterparty_id === "co-36918") && (c.proposer_id ?? c.company_id ?? c.from_company_id) !== "co-36918";
+    const minPay = kind === "commodity_delivery" ? 2500 * (c.terms.quantity ?? 1e9) : 5000;
+    const okKind = ["software_license", "blueprint_license"].includes(kind) || (kind === "commodity_delivery" && c.terms.node_id === "leo_return" && ["structural_parts", "metals"].includes(c.terms.commodity) && c.terms.quantity <= 60);
+    if (open && weGetPaid && okKind && (c.payment ?? 0) >= minPay) { log(`ACCEPT ${id} ${kind} $${c.payment}`); await post([{ kind: "accept_p2p_contract", contract_id: id }], `fleet-accept-${id}`); }
+  }
+}
+
 async function step() {
   const p = pulse(); if (!p || p.tick === lastTick) return; lastTick = p.tick;
   const tick = p.tick, left = CFG.MATCH_TICKS - tick, asms = p.assemblies ?? [];
   await refreshMacro(tick);
   await reconcile(tick);
+  await storefront(tick);
   // KPIs over a 30-tick window (3-tick lighting/pass cycle averages out)
   const p0 = pulseAt(tick - 30);
   const span = p0 ? tick - p0.tick : 0;
@@ -92,14 +110,15 @@ async function step() {
     const beamers = sats.filter((a) => /^beamer/.test(a.label)).length;
     const kb = 0.65 / beam.demand_capacity, Pb = beam.clearing_price_usd;
     const dPb = -(kb * CFG.UNIT_MWH) / (1 + kb * beam.tick_world_supply);
-    marginal = CFG.UNIT_MWH * Pb * (1 + dPb) + beamers * CFG.UNIT_MWH * Pb * dPb - CFG.UNIT_COST * 0.00015;
+    marginal = CFG.UNIT_MWH * Pb * (1 + dPb) + beamers * CFG.UNIT_MWH * Pb * dPb;
     payback = marginal > 0 ? CFG.UNIT_COST / marginal : Infinity;
-    const investable = payback < left * CFG.MAX_PAYBACK_FRAC && beamers < CFG.MAX_BEAMERS;
+    // NEV rule (t4340): a unit is worth building if revenue to match end covers 2x its net cost (cost minus the ~1.1x appraised asset it leaves in NEV).
+    const investable = marginal * left > 2 * (CFG.UNIT_COST - CFG.ASSET_CREDIT) && beamers + CFG.BATCH <= CFG.MAX_BEAMERS && tick < CFG.FREEZE_TICK;
     const wx = p.home_weather?.clearance;
-    if (investable && !campaign && p.cash - CFG.UNIT_COST >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 12 && minH >= 0.8) {
-      decision = "invest"; st.lastInvestTick = tick; const idx = st.nextIdx++; save();
+    if (investable && !campaign && p.cash - CFG.UNIT_COST * CFG.BATCH >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 6 && minH >= 0.9) {
+      decision = "invest"; st.lastInvestTick = tick; const idx = st.nextIdx; st.nextIdx += CFG.BATCH; save();
       log(`INVEST unit ${CFG.PREFIX}_${idx}: marginal $${marginal.toFixed(0)}/tick payback ${payback.toFixed(0)} ticks, ${left} left, cash ${p.cash.toFixed(0)}`);
-      campaign = spawn("node", ["ground/ops/campaign.mjs", CFG.KIT_BP, CFG.PROG, CFG.PREFIX, String(idx), "1"], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
+      campaign = spawn("node", ["ground/ops/campaign.mjs", CFG.KIT_BP, CFG.PROG, CFG.PREFIX, String(idx), String(CFG.BATCH)], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
       campaign.on("exit", (c) => { log(`campaign exit ${c}`); campaign = null; });
     } else if (!investable && p.credit_debt > 1 && p.cash - CFG.FLOOR > 50_000 && tick % 10 === 0) {
       const amt = Math.min(p.credit_debt, p.cash - CFG.FLOOR);

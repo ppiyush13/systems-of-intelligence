@@ -31,7 +31,8 @@ for (let i = Number(first); i < Number(first) + Number(count); i++) {
     { kind: "spot_trade", node_id: "earth", commodity: "lox", delta_tonnes: 414.1 },
     { kind: "spot_trade", node_id: "earth", commodity: "lch4", delta_tonnes: 90.2 },
     { kind: "spot_trade", node_id: "earth", commodity: "lh2", delta_tonnes: 15.75 },
-    { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v2" },
+    { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v3" },
+    { kind: "bind_flight_software", assembly_id: L, phase: "booster_landing", program_id: "booster_rtls_v1" },
     { kind: "refuel_assembly", assembly_id: L, lox_tonnes: 414.07, lch4_tonnes: 90.2, lh2_tonnes: 15.73 },
     { kind: "launch_transit", assembly_id: L, destination_node: "leo_return", launch_azimuth_deg: 63.4, kits: [K] });
 }
@@ -53,12 +54,12 @@ while (Date.now() - t0 < 120000 && done.size < units.length) {
     await post([
       { kind: "deploy_kit", kit_id: kit, label: u.K },
       { kind: "bind_site_autonomy", assembly_id: u.K, program_id: prog },
-      { kind: "set_policy", assembly_id: u.K, enabled: true, duty_cycle: 1.0 },
+      { kind: "set_policy", assembly_id: u.K, enabled: true, duty_cycle: 1.0, ...(/beamer|bx/.test(u.K) ? { power_beam_target_node: "earth" } : {}) },
       { kind: "scrap_assembly", assembly_id: asm }], `camp-${prefix}-${u.K}-deploy`);
     done.add(u.K);
     if (fail) console.log("note: a failed receipt exists:", fail.d.summary);
   }
 }
 await sleep(9000);
-for (const r of since(seq0)) { const s = r.d.summary ?? r.d.message; if (r.d.ok === false || /ORBIT|deployed|scrapped|drew|strike|RUD|abort|scrub/i.test(s)) console.log(r.tick, r.d.ok === false ? "FAIL" : "", s.slice(0, 220)); }
+for (const r of since(seq0)) { const s = r.d.summary ?? r.d.message; if (r.d.ok === false || /ORBIT|deployed|scrapped|drew|strike|RUD|abort|scrub|booster|recover|built/i.test(s)) console.log(r.tick, r.d.ok === false ? "FAIL" : "", s.slice(0, 220)); }
 console.log(done.size === units.length ? "CAMPAIGN COMPLETE" : `INCOMPLETE ${done.size}/${units.length}`);
