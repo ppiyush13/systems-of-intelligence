@@ -76,7 +76,8 @@ async function storefront(tick) {
     const kind = c.terms?.kind, open = /propos|pending|open/i.test(String(c.status ?? c.state ?? ""));
     const weGetPaid = (c.counterparty_id === "co-36918") && (c.proposer_id ?? c.company_id ?? c.from_company_id) !== "co-36918";
     const minPay = kind === "commodity_delivery" ? 2500 * (c.terms.quantity ?? 1e9) : 5000;
-    const okKind = ["software_license", "blueprint_license"].includes(kind) || (kind === "commodity_delivery" && c.terms.node_id === "leo_return" && ["structural_parts", "metals"].includes(c.terms.commodity) && c.terms.quantity <= 60);
+    // Human rule t4620: never license compute/beamer designs or autonomy, never sell parts. Only the ascent/recovery pair and the reentry set.
+    const okKind = (kind === "software_license" && ["gnc-42138", "gnc-42139", "gnc-39948"].includes(c.terms.program_id)) || (kind === "blueprint_license" && c.terms.blueprint_id === "bp-39821");
     if (open && weGetPaid && okKind && (c.payment ?? 0) >= minPay) { log(`ACCEPT ${id} ${kind} $${c.payment}`); await post([{ kind: "accept_p2p_contract", contract_id: id }], `fleet-accept-${id}`); }
   }
 }

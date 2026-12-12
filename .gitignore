@@ -168,3 +168,13 @@ worktrees/
 
 # Space Race offline docs (contains token)
 spacerace-docs/
+
+# Dashboard/observer runtime artifacts
+durable/state.json
+durable/status.json
+durable/timeline.log
+durable/observer.log
+
+# Swarm runtime logs and bulky data snapshots
+swarm/logs/
+swarm/out/ops_work/
