@@ -85,9 +85,11 @@ Config sections (defaults in `DEFAULT_CONFIG`; a file overrides one level per se
   `max_unconfirmed_orders` (1). The last one stops re-buying for an assembly whose `fuel_t` has
   not risen since its last order, so an order that never arrives cannot drain cash; use a large
   number such as `1000000000` to restore the old behaviour (JSON cannot express `Infinity`).
-- `launch`: `enabled`, `kind` ("launch"), `min_fuel_t`, `allowed_clearance` (["clear"]),
-  `min_health`, `min_battery_kwh`, `lat_deg`, `min_azimuth_deg`, `max_azimuth_deg`,
-  `target_inclination_deg`, `azimuth_deg` (null = computed), `extra` ({}).
+- `launch`: `enabled`, `kind` ("launch_transit"), `destination_node` ("leo_return"; no launch is
+  emitted if empty), `min_fuel_t`, `allowed_clearance` (["clear"]), `min_health`, `min_battery_kwh`,
+  `lat_deg`, `min_azimuth_deg`, `max_azimuth_deg`, `target_inclination_deg`,
+  `launch_azimuth_deg` (null = computed), `extra` ({}).
+- Spot trades carry `node_id`: the home spaceport from telemetry, falling back to `"earth"`.
 - `sell`: `enabled`, `keep_t` ({}), `min_price_usd` ({}), `max_t_per_tick` (50).
 
 Unverified assumptions: the launch action shape, the fuel mix, the

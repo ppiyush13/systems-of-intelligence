@@ -19,7 +19,7 @@ const clone = (packet) => structuredClone(packet);
 const spotTrades = (actions) => actions.filter((a) => a.kind === "spot_trade");
 const buys = (actions) => spotTrades(actions).filter((a) => a.delta_tonnes > 0);
 const sells = (actions) => spotTrades(actions).filter((a) => a.delta_tonnes < 0);
-const launches = (actions) => actions.filter((a) => a.kind === "launch");
+const launches = (actions) => actions.filter((a) => a.kind === "launch_transit");
 
 // Fuel-empty clear packet: the common starting point for fuel tests.
 function clearEmpty() {
@@ -65,8 +65,8 @@ test("live telemetry with cash in data.cash produces no set_policy and does buy 
 test("fuel: empty clear assembly gets lox 78 and lch4 22 and no launch", () => {
   const actions = decide(clearEmpty());
   assert.deepEqual(actions, [
-    { kind: "spot_trade", commodity: "lox", delta_tonnes: 78 },
-    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 22 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lox", delta_tonnes: 78 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lch4", delta_tonnes: 22 },
   ]);
   assert.equal(launches(actions).length, 0);
 });
@@ -76,8 +76,8 @@ test("fuel budget: cash above reserve buys floor(budget/unit) tonnes, below rese
   p.data.cash = 510000;
   // budget 10000, unit 332 USD/t -> floor(30.12) = 30 t
   assert.deepEqual(decide(p), [
-    { kind: "spot_trade", commodity: "lox", delta_tonnes: 23.4 },
-    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 6.6 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lox", delta_tonnes: 23.4 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lch4", delta_tonnes: 6.6 },
   ]);
 
   const poor = clearEmpty();
@@ -90,8 +90,8 @@ test("fuel partial top-up: 60 t on board buys the missing 40 t", () => {
   p.data.assemblies[0].fuel_t = 60;
   const actions = decide(p);
   assert.deepEqual(actions, [
-    { kind: "spot_trade", commodity: "lox", delta_tonnes: 31.2 },
-    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 8.8 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lox", delta_tonnes: 31.2 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lch4", delta_tonnes: 8.8 },
   ]);
   const total = buys(actions).reduce((sum, a) => sum + a.delta_tonnes, 0);
   assert.equal(Math.round(total * 1000) / 1000, 40);
@@ -104,7 +104,7 @@ test("launch: 100 t on board in clear weather launches once, no spot trades", ()
   assert.equal(actions.length, 1);
   const [launch] = launches(actions);
   assert.equal(launch.assembly_id, "asm_starter_lifter_1");
-  assert.ok(launch.azimuth_deg >= 35 && launch.azimuth_deg <= 95);
+  assert.ok(launch.launch_azimuth_deg >= 35 && launch.launch_azimuth_deg <= 95);
   assert.equal(spotTrades(actions).length, 0);
 });
 
@@ -179,7 +179,7 @@ test("sell: surplus above keep_t sells at the telemetry price, respecting floors
   const keepLox = { sell: { keep_t: { lox: 10 } } };
 
   const sold = decide(clone(base), mergeConfig(keepLox), {});
-  assert.deepEqual(sells(sold), [{ kind: "spot_trade", commodity: "water", delta_tonnes: -30 }]);
+  assert.deepEqual(sells(sold), [{ kind: "spot_trade", node_id: "earth_baikonur", commodity: "water", delta_tonnes: -30 }]);
 
   const floored = mergeConfig({ sell: { keep_t: { lox: 10 }, min_price_usd: { water: 100 } } });
   assert.deepEqual(sells(decide(clone(base), floored, {})), []);
@@ -188,13 +188,13 @@ test("sell: surplus above keep_t sells at the telemetry price, respecting floors
   liquidate.data.cash = 100000;
   assert.deepEqual(
     sells(decide(liquidate, floored, {})),
-    [{ kind: "spot_trade", commodity: "water", delta_tonnes: -30 }],
+    [{ kind: "spot_trade", node_id: "earth_baikonur", commodity: "water", delta_tonnes: -30 }],
   );
 
   const capped = mergeConfig({ sell: { keep_t: { lox: 10 }, max_t_per_tick: 5 } });
   assert.deepEqual(
     sells(decide(clone(base), capped, {})),
-    [{ kind: "spot_trade", commodity: "water", delta_tonnes: -5 }],
+    [{ kind: "spot_trade", node_id: "earth_baikonur", commodity: "water", delta_tonnes: -5 }],
   );
 });
 
@@ -219,14 +219,20 @@ test("config override shapes the launch action and does not mutate DEFAULT_CONFI
   const p = clearEmpty();
   p.data.assemblies[0].fuel_t = 100;
   const cfg = {
-    launch: { kind: "launch_assembly", extra: { x: 1 }, azimuth_deg: 60 },
+    launch: { kind: "launch_assembly", extra: { x: 1 }, launch_azimuth_deg: 60 },
   };
   assert.deepEqual(decide(p, cfg, {}), [
-    { kind: "launch_assembly", assembly_id: "asm_starter_lifter_1", azimuth_deg: 60, x: 1 },
+    {
+      kind: "launch_assembly",
+      assembly_id: "asm_starter_lifter_1",
+      destination_node: "leo_return",
+      launch_azimuth_deg: 60,
+      x: 1,
+    },
   ]);
-  assert.equal(DEFAULT_CONFIG.launch.kind, "launch");
+  assert.equal(DEFAULT_CONFIG.launch.kind, "launch_transit");
   assert.deepEqual(DEFAULT_CONFIG.launch.extra, {});
-  assert.equal(DEFAULT_CONFIG.launch.azimuth_deg, null);
+  assert.equal(DEFAULT_CONFIG.launch.launch_azimuth_deg, null);
 });
 
 test("decide(null) returns no actions", () => {
@@ -308,16 +314,16 @@ test("unconfirmed guard: a rise in fuel_t confirms the order and buying resumes"
   const first = clearEmpty();
   first.tick = 100;
   assert.deepEqual(decide(first, DEFAULT_CONFIG, memory), [
-    { kind: "spot_trade", commodity: "lox", delta_tonnes: 78 },
-    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 22 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lox", delta_tonnes: 78 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lch4", delta_tonnes: 22 },
   ]);
 
   const arrived = clearEmpty();
   arrived.tick = 105;
   arrived.data.assemblies[0].fuel_t = 60;
   assert.deepEqual(decide(arrived, DEFAULT_CONFIG, memory), [
-    { kind: "spot_trade", commodity: "lox", delta_tonnes: 31.2 },
-    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 8.8 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lox", delta_tonnes: 31.2 },
+    { kind: "spot_trade", node_id: "earth_baikonur", commodity: "lch4", delta_tonnes: 8.8 },
   ]);
 
   const stalled = clearEmpty();

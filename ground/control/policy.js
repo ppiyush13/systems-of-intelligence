@@ -16,7 +16,8 @@ export const DEFAULT_CONFIG = {
   },
   launch: {
     enabled: true,
-    kind: "launch",
+    kind: "launch_transit",
+    destination_node: "leo_return",
     min_fuel_t: 100,
     allowed_clearance: ["clear"],
     min_health: 0.8,
@@ -25,7 +26,7 @@ export const DEFAULT_CONFIG = {
     min_azimuth_deg: 35,
     max_azimuth_deg: 95,
     target_inclination_deg: 51.6,
-    azimuth_deg: null,
+    launch_azimuth_deg: null,
     extra: {},
   },
   sell: { enabled: true, keep_t: {}, min_price_usd: {}, max_t_per_tick: 50 },
@@ -70,8 +71,8 @@ export function normalize(packet) {
 }
 
 function launchAzimuthFor(launch) {
-  if (launch.azimuth_deg !== null && launch.azimuth_deg !== undefined) {
-    return round2(Number(launch.azimuth_deg));
+  if (launch.launch_azimuth_deg !== null && launch.launch_azimuth_deg !== undefined) {
+    return round2(Number(launch.launch_azimuth_deg));
   }
   let az;
   try {
@@ -102,6 +103,7 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
     if (tick !== null) memory.last[key] = tick;
   };
   const ready = (a) => (n.home === null || a.node_id === n.home) && !a.in_transit && !a.has_fault;
+  const spotNode = n.home ?? "earth";
 
   // SELL
   if (cfg.sell.enabled) {
@@ -117,6 +119,7 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
       stamp(key);
       actions.push({
         kind: "spot_trade",
+        node_id: spotNode,
         commodity: c,
         delta_tonnes: -Math.min(surplus, cfg.sell.max_t_per_tick),
       });
@@ -147,7 +150,7 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
       const buy = Math.min(need, Math.floor(budget / unit));
       if (!(buy > 0) || buy < cfg.fuel.min_buy_t) continue;
       for (const [c, w] of Object.entries(mix)) {
-        actions.push({ kind: "spot_trade", commodity: c, delta_tonnes: round3(buy * w) });
+        actions.push({ kind: "spot_trade", node_id: spotNode, commodity: c, delta_tonnes: round3(buy * w) });
       }
       budget -= buy * unit;
       stamp(key);
@@ -164,13 +167,16 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
       if (!(Number(a.battery_kwh) >= launch.min_battery_kwh)) continue;
       if (!(Number(a.fuel_t) >= launch.min_fuel_t)) continue;
       if (n.clearance === null || !launch.allowed_clearance.includes(n.clearance)) continue;
+      // Never launch without a destination: no action, and no cooldown stamp.
+      if (launch.destination_node === null || launch.destination_node === undefined || launch.destination_node === "") continue;
       const key = `launch:${a.assembly_id}`;
       if (coolingDown(key)) continue;
       stamp(key);
       actions.push({
         kind: launch.kind,
         assembly_id: a.assembly_id,
-        azimuth_deg: launchAzimuthFor(launch),
+        destination_node: launch.destination_node,
+        launch_azimuth_deg: launchAzimuthFor(launch),
         ...launch.extra,
       });
     }
