@@ -31,8 +31,8 @@ for (let i = Number(first); i < Number(first) + Number(count); i++) {
     { kind: "spot_trade", node_id: "earth", commodity: "lox", delta_tonnes: 414.1 },
     { kind: "spot_trade", node_id: "earth", commodity: "lch4", delta_tonnes: 90.2 },
     { kind: "spot_trade", node_id: "earth", commodity: "lh2", delta_tonnes: 15.75 },
-    { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v4" },
-    { kind: "bind_flight_software", assembly_id: L, phase: "booster_landing", program_id: "booster_rtls_v1" },
+    // t5180: recovery ascents (v3/v4) failed 3 of ~25 flights and each failure put ~39 t of debris in our own orbit. Back to ascent_v2 (40/40), no recovery.
+    { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v2" },
     { kind: "refuel_assembly", assembly_id: L, lox_tonnes: 414.07, lch4_tonnes: 90.2, lh2_tonnes: 15.73 },
     { kind: "launch_transit", assembly_id: L, destination_node: "leo_return", launch_azimuth_deg: 63.4, kits: [K] });
 }

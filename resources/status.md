@@ -38,3 +38,27 @@
 - t5131 | NEV $22.33M | cash $20.10M | rev $11381/tick | min health 0.91 | craft 13 | parts 48 t, avionics 0.0 t | boosters 21
   - repairs 2108/3024 ok | compute $183/PFLOP, beam $229/MWh | flags: REPAIR-FAIL 30%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t); NEV down 13.8% in ~100 ticks
   - phase: EMERGENCY RECOVERY: fleet collapsed t5040-5095 (debris 93 t after our 3 failed ascents -> parts ran out -> thermal runaway). 34 wrecks scrapped, 13 craft alive and repaired, v5 cool-down latch bound, 2 fabricators making parts. ALL launches and showcase paused; no RTLS ascents until the overshoot is root-caused.
+
+- t5181 | NEV $22.72M | cash $20.59M | rev $9621/tick | min health 0.92 | craft 13 | parts 14 t, avionics 0.0 t | boosters 21
+  - repairs 106/106 ok | compute $186/PFLOP, beam $252/MWh | flags: none
+  - phase: EMERGENCY RECOVERY: fleet collapsed t5040-5095 (debris 93 t after our 3 failed ascents -> parts ran out -> thermal runaway). 34 wrecks scrapped, 13 craft alive and repaired, v5 cool-down latch bound, 2 fabricators making parts. ALL launches and showcase paused; no RTLS ascents until the overshoot is root-caused.
+
+- t5231 | NEV $22.56M | cash $20.31M | rev $9543/tick | min health 0.91 | craft 13 | parts 121 t, avionics 0.0 t | boosters 21
+  - repairs 85/85 ok | compute $179/PFLOP, beam $237/MWh | flags: none
+  - phase: EMERGENCY RECOVERY: fleet collapsed t5040-5095 (debris 93 t after our 3 failed ascents -> parts ran out -> thermal runaway). 34 wrecks scrapped, 13 craft alive and repaired, v5 cool-down latch bound, 2 fabricators making parts. ALL launches and showcase paused; no RTLS ascents until the overshoot is root-caused.
+
+- t5250 | NEV $22.62M | cash $20.48M | rev $9367/tick | min health 0.92 | craft 13 | parts 138 t, avionics 0.0 t | boosters 21
+  - repairs 2338/3254 ok | compute $177/PFLOP, beam $237/MWh | flags: REPAIR-FAIL 28%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t)
+  - phase: REBUILD under governor: compute back to the 125 PFLOP dish cap in batches of 3 on ascent_v2 (no recovery), gated on parts >= 60 t and min health >= 0.90. Depot kept >= 70 t parts by orbit purchases, 2 fabricators and supply flights. Launch freeze from t7650.
+
+- t5295 | NEV $20.30M | cash $16.84M | rev $14245/tick | min health 0.93 | craft 19 | parts 275 t, avionics 0.0 t | boosters 21
+  - repairs 2401/3317 ok | compute $179/PFLOP, beam $303/MWh | flags: REPAIR-FAIL 28%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t); NEV down 8.8% in ~100 ticks
+  - phase: REBUILD under governor: compute back to the 125 PFLOP dish cap in batches of 3 on ascent_v2 (no recovery), gated on parts >= 60 t and min health >= 0.90. Depot kept >= 70 t parts by orbit purchases, 2 fabricators and supply flights. Launch freeze from t7650.
+
+- t5318 | NEV $20.64M | cash $17.19M | rev $15615/tick | min health 0.91 | craft 19 | parts 262 t, avionics 0.0 t | boosters 21
+  - repairs 2472/3388 ok | compute $160/PFLOP, beam $245/MWh | flags: REPAIR-FAIL 27%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t); NEV down 7.6% in ~100 ticks
+  - phase: REBUILD under governor: compute back to the 125 PFLOP dish cap in batches of 3 on ascent_v2 (no recovery), gated on parts >= 60 t and min health >= 0.90. Depot kept >= 70 t parts by orbit purchases, 2 fabricators and supply flights. Launch freeze from t7650.
+
+- t5329 | NEV $20.78M | cash $17.35M | rev $14792/tick | min health 0.92 | craft 19 | parts 244 t, avionics 0.0 t | boosters 21
+  - repairs 2520/3436 ok | compute $161/PFLOP, beam $241/MWh | flags: REPAIR-FAIL 27%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t); NEV down 7.9% in ~100 ticks
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.

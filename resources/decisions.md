@@ -52,3 +52,10 @@ companies -> not copied. Listings for compute/beamer design + autonomy withdrawn
 MEO: server quote for the bare upper stage leo_return->meo_ring falls with tof (t4711: 20.7 t LOX at tof<=4 h, 14.1 t at 12 h) and is drawn from node
 inventory, not the stage tank. Plan: 2 tanker launches (11.6 t LOX + 1.9 t LH2 each) + 1 lifter with a power_beamer_sat kit, all with booster recovery;
 probe the stack quote at several tofs, then transfer; third tanker if the quote exceeds stock. Abort rule: if not departed within 30 ticks, deploy the beamer in LEO and scrap stages.
+
+## F7 — t5310 — After the collapse: rebuild compute to the dish cap (done, 6 sats, ~$3.2M) and add up to 10 beamers
+Collapse t5040-5095 cost 34 craft. Root causes logged in resources/status.md. Changes: ascent_v2 only (no recovery burn), v5 cool-down latch, wreck scrapping,
+depot governor (orbit purchases, 2 fabricators, supply flights, storage cap 319 t).
+Measured after rebuild: revenue $9.3K -> $15.7K/tick with 6 new compute sats (27/28 clusters). NEV dipped $22.6M -> $20.3M (launch cost is sunk, sats appraise at ~0.88x kit cost).
+Beamers: price $299/MWh at 129 MWh supply (was $134 at 430). Unit ~$390K -> ~$449/tick -> payback ~870 ticks; 4,770 left, 2,570 to the demo. Each unit lowers price ~0.4%.
+Rule: batches of 3, 30 ticks apart, max 13 beamers, stop if price < $180, parts < 60 t or min health < 0.90. Cash floor $3M.

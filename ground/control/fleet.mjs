@@ -8,7 +8,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 0, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
+const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 13, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
   MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v4", PREFIX: "beamer" };
 const base = "https://space-race.durableintel.com";
 const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
@@ -104,6 +104,50 @@ function statusLoop(tick, p, sats, minH, revTick) {
   fs.appendFileSync("resources/status.md", `\n- t${tick} | NEV $${((st.nev ?? 0) / 1e6).toFixed(2)}M | cash $${(p.cash / 1e6).toFixed(2)}M | rev $${Math.round(revTick)}/tick | min health ${minH} | craft ${sats.length} | parts ${Math.round(st.spares?.parts ?? 0)} t, avionics ${(st.spares?.avionics ?? 0).toFixed(1)} t | boosters ${st.boosters ?? "?"}\n  - repairs ${rows.length - fails.length}/${rows.length} ok | compute $${Math.round(macro?.clearing_price_usd ?? 0)}/PFLOP, beam $${Math.round(beam?.clearing_price_usd ?? 0)}/MWh | flags: ${flags.join("; ") || "none"}\n  - phase: ${phase}\n`);
 }
 
+// 8. logistics + rebuild governor (t5220, after the t5040-5095 collapse).
+//    a) depot: keep structural_parts >= 70 t and silicon >= 6 t at leo_return: first by lifting cheap asks off the orderbook, else a supply flight
+//       (ascent_v2, no recovery burn) that the reconcile loop scraps on arrival.  b) rebuild compute up to the 125 PFLOP dish cap (28 clusters),
+//       3 sats per batch, only while parts >= 60 t, min health >= 0.90 and the last batch has had 30 ticks to prove itself.
+let lastSupply = 0, lastBuy = 0, lastRebuild = 0;
+async function logistics(tick, p, sats, minH) {
+  const inv = st.inv ?? {}, parts = inv.structural_parts ?? 0, si = inv.silicon ?? 0, metals = inv.metals ?? 0;
+  if (!st.spares || tick - st.spares.tick > 45) return;                       // only act on fresh inventory
+  const stored = Object.values(inv).reduce((a, b) => a + b, 0), CAP = 319;   // hub storage cap learned from a t5252 receipt; cargo over the cap is lost
+  if ((parts < 90 || si < 10 || metals < 80) && stored < CAP - 70 && tick - lastBuy >= 10) {
+    lastBuy = tick;
+    let ob; try { ob = await (await fetch(base + "/v1/market/orderbook?node_id=leo_return")).json(); } catch { ob = null; }
+    const acts = [];
+    for (const o of ob?.orders ?? []) {
+      if (o.side !== "sell" || o.company_id === "co-36918") continue;
+      const cap = { structural_parts: 6500, silicon: 5500, metals: 1600 }[o.commodity];
+      if (cap && o.limit_price <= cap && ((o.commodity === "structural_parts" && parts < 90) || (o.commodity === "silicon" && si < 10) || (o.commodity === "metals" && metals < 80)))
+        acts.push({ kind: "post_market_order", node_id: "leo_return", commodity: o.commodity, side: "buy", limit_price: Math.ceil(o.limit_price * 1.01), quantity: Math.min(o.remaining_qty, 25), ttl_ticks: 5 });
+    }
+    acts.splice(2);
+    if (acts.length) { log(`BUY in orbit: ${acts.map((a) => a.quantity + " t " + a.commodity + " <= $" + a.limit_price).join(", ")}`); await post(acts.slice(0, 6), `fleet-buy-${tick}`); }
+  }
+  const wx = p.home_weather?.clearance;
+  if ((parts < 70 || (si < 6 && parts < 110)) && stored < CAP - 60 && tick - lastSupply >= 25 && wx === "clear" && p.cash > CFG.FLOOR + 400_000 && !campaign) {
+    lastSupply = tick; st.supIdx = (st.supIdx ?? 20) + 1; save();
+    const L = `lifter_sup${st.supIdx}`, cargo = parts < 40 ? { structural_parts: 13.4 } : { silicon: 9.0, structural_parts: 4.4 };
+    log(`SUPPLY flight ${L}: parts ${parts.toFixed(0)} t, silicon ${si.toFixed(1)} t -> cargo ${JSON.stringify(cargo)}`);
+    const acts = [{ kind: "build_assembly", blueprint_id: "bp_starter_lifter_mk1", node_id: "earth_baikonur", label: L },
+      { kind: "spot_trade", node_id: "earth", commodity: "lox", delta_tonnes: 414.1 }, { kind: "spot_trade", node_id: "earth", commodity: "lch4", delta_tonnes: 90.2 }, { kind: "spot_trade", node_id: "earth", commodity: "lh2", delta_tonnes: 15.75 },
+      ...Object.entries(cargo).map(([c, q]) => ({ kind: "spot_trade", node_id: "earth", commodity: c, delta_tonnes: q })),
+      { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v2" },
+      { kind: "refuel_assembly", assembly_id: L, lox_tonnes: 414.07, lch4_tonnes: 90.2, lh2_tonnes: 15.73 },
+      { kind: "launch_transit", assembly_id: L, destination_node: "leo_return", launch_azimuth_deg: 63.4, cargo }];
+    await post(acts, `fleet-supply-${L}`); lastRecon = tick - 14;             // re-sync soon so the stage is scrapped and the cargo lands
+  }
+  const clusters = sats.filter((a) => a.node_id === "leo_return" && /^c2_/.test(a.label)).length * 2 + (sats.some((a) => a.label === "cfs_1") ? 1 : 0);
+  if (clusters + 6 <= 28 && parts >= 60 && minH >= 0.9 && tick - lastRebuild >= 30 && tick < CFG.FREEZE_TICK && wx === "clear" && p.cash - 1_500_000 >= CFG.FLOOR && !campaign) {
+    lastRebuild = tick; st.c2Idx = Math.max(st.c2Idx ?? 27, 27); const idx = st.c2Idx; st.c2Idx += 3; save();
+    log(`REBUILD compute batch c2_${idx}..${idx + 2}: clusters ${clusters}/28, parts ${parts.toFixed(0)} t, min health ${minH}, compute $${Math.round(macro?.clearing_price_usd ?? 0)}/PFLOP`);
+    campaign = spawn("node", ["ground/ops/campaign.mjs", "compute_sat_2c", "compute_sat_v5", "c2", String(idx), "3"], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
+    campaign.on("exit", (c) => { log(`campaign exit ${c}`); campaign = null; });
+  }
+}
+
 async function step() {
   const p = pulse(); if (!p || p.tick === lastTick) return; lastTick = p.tick;
   const tick = p.tick, left = CFG.MATCH_TICKS - tick, asms = p.assemblies ?? [];
@@ -130,6 +174,7 @@ async function step() {
     if (a.health < 0.3 && !st.alerts.includes(a.assembly_id)) { st.alerts.push(a.assembly_id); save(); log(`ALERT ${a.label} health ${a.health} < 30%`); }
   }
   statusLoop(tick, p, sats, minH, revTick);
+  await logistics(tick, p, sats, minH);
   // 2/3. capital allocation
   let decision = "hold", payback = null, marginal = null;
   if (macro && beam && revTick > 0 && span >= 20) {
@@ -141,9 +186,9 @@ async function step() {
     marginal = CFG.UNIT_MWH * Pb * (1 + dPb) + beamers * CFG.UNIT_MWH * Pb * dPb;
     payback = marginal > 0 ? CFG.UNIT_COST / marginal : Infinity;
     // NEV rule (t4340): a unit is worth building if revenue to match end covers 2x its net cost (cost minus the ~1.1x appraised asset it leaves in NEV).
-    const investable = marginal * left > 2 * (CFG.UNIT_COST - CFG.ASSET_CREDIT) && beamers + CFG.BATCH <= CFG.MAX_BEAMERS && tick < CFG.FREEZE_TICK;
+    const investable = marginal * left > 2 * (CFG.UNIT_COST - CFG.ASSET_CREDIT) && beamers + CFG.BATCH <= CFG.MAX_BEAMERS && tick < CFG.FREEZE_TICK && Pb >= 180 && (st.inv?.structural_parts ?? 0) >= 60;  // t5310: beam price back to $299 after rival fleets died
     const wx = p.home_weather?.clearance;
-    if (investable && !campaign && p.cash - CFG.UNIT_COST * CFG.BATCH >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 6 && minH >= 0.9) {
+    if (investable && !campaign && p.cash - CFG.UNIT_COST * CFG.BATCH >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 30 && minH >= 0.9) {
       decision = "invest"; st.lastInvestTick = tick; const idx = st.nextIdx; st.nextIdx += CFG.BATCH; save();
       log(`INVEST unit ${CFG.PREFIX}_${idx}: marginal $${marginal.toFixed(0)}/tick payback ${payback.toFixed(0)} ticks, ${left} left, cash ${p.cash.toFixed(0)}`);
       campaign = spawn("node", ["ground/ops/campaign.mjs", CFG.KIT_BP, CFG.PROG, CFG.PREFIX, String(idx), String(CFG.BATCH)], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
