@@ -13,12 +13,14 @@ const src = readFileSync(ascentPath, "utf8");
 
 // Ascent command keys R1 4.2 allows for phase "ascent".
 const ALLOWED_COMMAND_KEYS = ["throttle", "active_engines", "pitch_deg", "stage_sep", "fairing_jettison"];
-// Keys this controller returns. active_engines is intentionally omitted.
-const RETURN_KEYS = ["throttle", "pitch_deg", "stage_sep", "fairing_jettison"];
+// Keys this controller returns.
+const RETURN_KEYS = ["throttle", "pitch_deg", "stage_sep", "fairing_jettison", "active_engines"];
 // Telem keys this controller reads.
 const TELEM_READS = [
   "alt_m", "r_m", "body_radius_m", "body_mu_m3_s2",
   "v_radial_ms", "v_tangential_ms", "stage_fuel_t", "min_throttle",
+  "target_alt_m", "stage_idx", "fairing_attached", "dyn_pressure_pa",
+  "max_q_limit_pa", "engine_count",
 ];
 
 function sliceBetween(text, startMarker, endMarker) {
@@ -68,7 +70,7 @@ test("R1 parse yields the telem and command key sets", () => {
   assert.deepEqual([...ALLOWED_COMMANDS].sort(), [...ALLOWED_COMMAND_KEYS].sort());
 });
 
-test("ascent.py reads exactly the eight R1 telem keys, literally", () => {
+test("ascent.py reads exactly the fourteen R1 telem keys, literally", () => {
   const keys = [...src.matchAll(/telem\["([^"]*)"\]/g)].map((m) => m[1]);
   assert.ok(keys.length > 0, "no telem reads found");
   const bracketCount = (src.match(/telem\[/g) || []).length;
@@ -80,12 +82,26 @@ test("ascent.py reads exactly the eight R1 telem keys, literally", () => {
   assert.deepEqual([...new Set(keys)].sort(), [...TELEM_READS].sort());
 });
 
-test("ascent.py does not touch mem", () => {
-  assert.ok(!src.includes("mem["), "mem[ access found");
-  assert.ok(!src.includes("mem."), "mem. access found");
+test("ascent.py touches mem only through the sep_idx and sep_tries forms", () => {
+  // The module docstring is prose, so only the code after it is checked.
+  const code = src.replace(/^"""[\s\S]*?"""/, "");
+  const allowed = [
+    'mem.get("sep_idx"',
+    'mem.get("sep_tries"',
+    'mem["sep_idx"]',
+    'mem["sep_tries"]',
+  ];
+  const uses = [...code.matchAll(/\bmem(?=[.[])/g)].map((m) => m.index);
+  assert.ok(uses.length > 0, "no mem access found");
+  for (const i of uses) {
+    assert.ok(
+      allowed.some((a) => code.startsWith(a, i)),
+      `unexpected mem access: ${code.slice(i, i + 30)}`,
+    );
+  }
 });
 
-test("ascent.py return dict carries exactly the four returned keys", () => {
+test("ascent.py return dict carries exactly the five returned keys", () => {
   const returns = [...src.matchAll(/return\s*\{([^}]*)\}/g)];
   assert.equal(returns.length, 1, "expected a single return path");
   for (const m of returns) {
@@ -131,8 +147,27 @@ const EARTH = {
 const MU = EARTH.body_mu_m3_s2;
 const R_EARTH = EARTH.body_radius_m;
 
-function telemFor({ alt, r = R_EARTH + alt, vr, vt, fuel }) {
-  const telem = { ...EARTH, alt_m: alt, r_m: r, v_radial_ms: vr, v_tangential_ms: vt, stage_fuel_t: fuel };
+// Defaults for the keys the existing cases do not care about.
+const DEFAULTS = {
+  target_alt_m: 220000,
+  stage_idx: 0,
+  fairing_attached: false,
+  dyn_pressure_pa: 0,
+  max_q_limit_pa: 52000,
+  engine_count: 9,
+};
+
+function telemFor({ alt, r = R_EARTH + alt, vr, vt, fuel, ...extra }) {
+  const telem = {
+    ...EARTH,
+    ...DEFAULTS,
+    alt_m: alt,
+    r_m: r,
+    v_radial_ms: vr,
+    v_tangential_ms: vt,
+    stage_fuel_t: fuel,
+    ...extra,
+  };
   for (const k of Object.keys(telem)) {
     assert.ok(ALLOWED_TELEM.has(k), `test telem uses non-R1 key: ${k}`);
   }
@@ -163,7 +198,11 @@ function checkCommon(res, telem) {
   assert.ok(res.pitch_deg >= -90 && res.pitch_deg <= 90, `pitch out of range: ${res.pitch_deg}`);
   assert.equal(typeof res.stage_sep, "boolean");
   assert.equal(typeof res.fairing_jettison, "boolean");
-  assert.equal(res.fairing_jettison, false);
+  assert.ok(Number.isInteger(res.active_engines), `active_engines not an integer: ${res.active_engines}`);
+  assert.ok(
+    res.active_engines >= 1 && res.active_engines <= telem.engine_count,
+    `active_engines out of range: ${res.active_engines}`,
+  );
 }
 
 const CIRC_220_R = 6591000;
@@ -203,14 +242,18 @@ const CASES = [
     expect: { throttle: 1.0, stage_sep: false },
   },
   {
+    // Apoapsis for this state is about 212.8 km (below the 220 km insert
+    // altitude) and periapsis is below the atmosphere, so the bound-orbit
+    // pitch rule gives 30 degrees.
     name: "210 km, too slow to be in orbit",
     telem: telemFor({ alt: 210000, vr: 100, vt: 7000, fuel: 5 }),
     expect: { throttle: 1.0, pitch_deg: 30, stage_sep: false },
   },
   {
+    // Unbound, so the pitch rule gives 0 (burn horizontally).
     name: "escape speed at 220 km",
     telem: telemFor({ alt: 220000, r: CIRC_220_R, vr: 0, vt: 12000, fuel: 5 }),
-    expect: { throttle: 1.0, stage_sep: false },
+    expect: { throttle: 1.0, pitch_deg: 0, stage_sep: false },
   },
 ];
 
