@@ -43,3 +43,12 @@ Why: zero-g manufacturing is 0% saturated at $175K/t. Recipe zblan_optical_fiber
 Unknowns this flight settles: does the recipe run at leo_return on Earth-bought feedstock (vibration_sensitive), and at what rate.
 Launch 1: zg_factory_lite (frame_orbital + shipyard_core + solar + radiator, 9.05 t) + 1.7 t refined_rare + 2.65 t silicon (-> ~2.3 t fiber, ~$400K).
 Cash may dip below the $1.0M floor briefly; fleet revenue ~$22K/tick refills it. MEO probe: engine-less sats cannot transit (receipt t3381).
+
+## F6 — t4712 — Autonomous hour: relay + spares flown; Phase 2 MEO pathfinder committed (~$0.9M, cap $1.5M)
+Swarm findings acted on: (ops) compute output is pinned at 125 PFLOP/tick = our 150 Mbps dish / 1200, so 51 clusters are capped -> flew `relay_1`
+(comms_relay, $65K kit) to test the 1.35x relay boost; (ops) parts burn 14-23 t/100 ticks -> stopped all parts/metals sales, flew 4.7 t silicon so cfs_1's
+fabricator turns depot metals into parts (1.4 t metals + 0.3 t Si -> 1.25 t parts), flew 3 t avionics. (rivals) Starbound's NEV is P2P transfers from shell
+companies -> not copied. Listings for compute/beamer design + autonomy withdrawn per human rule.
+MEO: server quote for the bare upper stage leo_return->meo_ring falls with tof (t4711: 20.7 t LOX at tof<=4 h, 14.1 t at 12 h) and is drawn from node
+inventory, not the stage tank. Plan: 2 tanker launches (11.6 t LOX + 1.9 t LH2 each) + 1 lifter with a power_beamer_sat kit, all with booster recovery;
+probe the stack quote at several tofs, then transfer; third tanker if the quote exceeds stock. Abort rule: if not departed within 30 ticks, deploy the beamer in LEO and scrap stages.
