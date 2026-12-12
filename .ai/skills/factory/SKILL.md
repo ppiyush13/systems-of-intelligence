@@ -122,3 +122,5 @@ talking to each other:
 Each host keeps its own sessions and worktrees; the board and git are the
 handoff. On the same disk, claims are atomic. Across machines, the claim is the
 push of the move; the loser rebases and takes another task.
+
+> Repo config sets `merge.ff=false`; every merge is a commit. Use `merge.sh` anyway.
