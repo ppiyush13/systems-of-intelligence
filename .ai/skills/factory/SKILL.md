@@ -163,3 +163,21 @@ not subagent nesting.
 
 `S1` is a safe end-to-end smoke: a worker writes `docs/factory-smoke.md`, the
 orchestrator reviews and merges it, and the task lands in `done/`.
+
+## 14. No approval prompts
+
+- **OpenCode:** `.opencode/opencode.json` allows every action for this repo.
+  Agent-level denies still apply, so workers still cannot push or merge.
+- **Claude Code:** `.claude/settings.json` allows the normal tools. The wrapper
+  `factory/scripts/claude-factory.sh` additionally runs with
+  `--permission-mode bypassPermissions`, so nothing prompts:
+
+```bash
+factory/scripts/claude-factory.sh "run factory"
+```
+
+Guardrails are unchanged: only `factory/scripts/merge.sh` merges to `main`, and
+workers never get `Agent`.
+
+Security: this is safe only because the repo runs on your machine with your
+accounts. Do not clone an untrusted repo and use bypass mode in it.

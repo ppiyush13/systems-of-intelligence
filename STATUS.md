@@ -50,6 +50,12 @@ loop posts actions.
 - Claude Code: manager/orchestrator `fable`, worker `haiku`.
 - Workers never run on Fable.
 
+## Approvals
+
+- OpenCode: all actions allowed for this repo (`.opencode/opencode.json`).
+- Claude Code: `factory/scripts/claude-factory.sh` runs with bypass mode.
+- Guardrails stay: only `merge.sh` merges; workers never get `Agent`.
+
 ## Hard rules
 
 - **D8**: no managed database; SQLite + `/recent`.
