@@ -201,3 +201,15 @@ just makes the type visible to the orchestrator's Agent tool.
 
 The wrapper sends plain text, so the manager prompt now encodes these modes.
 The slash command and the wrapper behave the same.
+
+### Repeatable smoke test
+
+```bash
+factory/scripts/smoke.sh start                          # puts S1 on the board
+factory/scripts/claude-factory.sh "run factory S1"      # or /run-factory S1 in the TUI
+factory/scripts/smoke.sh clean                          # removes S1, doc, worktrees, branches
+```
+
+`start` copies `factory/templates/smoke-task.md` into `board/todo/S1.md`.
+`clean` removes every S1 state, `docs/factory-smoke.md`, and any `w/S1*` or
+`task/S1` branch.

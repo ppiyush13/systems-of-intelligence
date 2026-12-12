@@ -64,6 +64,14 @@ loop posts actions.
 - Merges only through `factory/scripts/merge.sh`.
 - No secrets in git or in chat.
 
+## Smoke test
+
+```bash
+factory/scripts/smoke.sh start
+factory/scripts/claude-factory.sh "run factory S1"
+factory/scripts/smoke.sh clean
+```
+
 ## Factory commands
 
 - OpenCode: `/run-factory` (manager agent).
