@@ -78,6 +78,11 @@ loop posts actions.
 - Hackathon credits: `~/.claude-console` (`claude-console` alias; factory wrapper uses it).
 - Console org: Piyush's Individual Org, $500 promotional credit.
 
+## Dashboard
+
+- `factory/scripts/dashboard.sh` → http://127.0.0.1:8788
+- Read-only: board, match, recorder, and live agent sessions.
+
 ## Approvals
 
 - OpenCode: all actions allowed for this repo (`.opencode/opencode.json`).

@@ -230,3 +230,15 @@ CLAUDE_CONFIG_DIR=~/.claude-console claude auth login --console --email ppiyush1
 
 Verify with `CLAUDE_CONFIG_DIR=~/.claude-console claude auth status`: it should
 show `authMethod: api_key` and `Piyush's Individual Org`.
+
+## 15. Dashboard
+
+Read-only local view of the factory:
+
+```bash
+factory/scripts/dashboard.sh        # http://127.0.0.1:8788
+```
+
+Shows board columns, match tick/paused state, recorder packets/cash/weather,
+and the latest manager/orchestrator/worker sessions with model and status.
+It reads `~/.claude-console` transcripts and never writes.

@@ -11,7 +11,8 @@
     "mock": "node tools/mock-server/main.js",
     "ingest": "node ground/ingestor/main.js",
     "control": "node ground/control/main.js",
-    "lint": "node tools/lint-vm.js"
+    "lint": "node tools/lint-vm.js",
+    "dashboard": "node factory/dashboard/server.js"
   },
   "dependencies": {
     "pg": "^8.23.1",
