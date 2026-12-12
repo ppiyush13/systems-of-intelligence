@@ -17,6 +17,14 @@ Updated 2026-12-11. Read this first, then the `factory` skill, then `board.md`.
 | Tests | `tests/` | 25 passing |
 | Claude Code agents | `.claude/agents/` | manager/orchestrator fable, worker haiku |
 
+## Company
+
+- Name: **Orbital Foundry** (`co-36918`)
+- Home: **Baikonur Cosmodrome** (45.965, 63.305), corridor 35-95 deg
+- Match server: `https://space-race.durableintel.com`
+- Team token: macOS Keychain, service `spacerace-team`, account `Orbital Foundry`
+- Match is paused at tick 0; 2.5 s per tick, 10,080 ticks.
+
 ## Cloud
 
 - App: `https://spacerace-ground.livelymeadow-0ea59549.westus3.azurecontainerapps.io`
