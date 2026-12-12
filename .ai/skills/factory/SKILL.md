@@ -1,0 +1,124 @@
+---
+name: Factory
+description: Three-level agent factory for this repo — manager dispatches board tasks, orchestrators split and review, workers implement. Use for any work driven by the board, and for claiming, moving, merging, or resuming factory tasks.
+---
+
+# Factory
+
+Three levels, one board, one repo.
+
+| Level | Agent | Scope | Lifetime |
+|---|---|---|---|
+| Factory | `manager` | all tasks | session |
+| Loop | `orchestrator` | exactly one task | until that task is terminal |
+| Session | `worker` | exactly one subtask | until that subtask is accepted |
+
+A new task always gets a new orchestrator. A worker session is resumed for review
+fixes but never reassigned to a different subtask.
+
+## Human interface
+
+- `work T1` → to an orchestrator, or to the manager to dispatch.
+- `work T1,T2,R3` → to the manager; one orchestrator per task.
+- `status` → manager renders the board and reports.
+
+Nothing else should be needed. The detail is in this skill.
+
+## Board
+
+Truth is the directory:
+
+```
+board/todo/  in-progress/  in-review/  blocked/  done/
+```
+
+`board.md` is generated. Never edit it.
+
+Task file frontmatter:
+
+```yaml
+---
+id: T1
+type: task | bug | research | verify
+title: one line
+status: todo
+priority: P0 | P1 | P2 | P3
+owner: ""
+branch: ""
+orchestrator_session: ""
+acceptance: "command that proves it"
+decision: none | D4
+---
+```
+
+Body: goal, constraints, and a `## Subtasks` list maintained by the orchestrator:
+
+```
+## Subtasks
+- [ ] T1.a worker_session=ses_... status=in-progress touches=path/a,path/b
+- [x] T1.b worker_session=ses_... status=done
+```
+
+## Commands
+
+```bash
+factory/scripts/board.sh new T1 task P1 "get to LEO"
+factory/scripts/board.sh next
+factory/scripts/board.sh claim T1 <orchestrator-session>
+factory/scripts/board.sh move T1 in-review
+factory/scripts/board.sh list
+factory/scripts/board.sh render          # regenerates board.md
+factory/scripts/merge.sh <branch> "<acceptance command>"
+```
+
+## Ownership
+
+| Role | Board | Code | Merge |
+|---|---|---|---|
+| manager | creates tasks, reads | never | never |
+| orchestrator | claims, moves, closes | never | yes, under lock |
+| worker | never | yes, own worktree | never |
+
+Claim is atomic: `claim` renames the file from `todo/` to `in-progress/`. If it
+fails, another orchestrator already has the task.
+
+Closing: only after `acceptance` passes and the branch is merged to `main`. Then
+`board.sh move <ID> done`.
+
+## Worktrees and isolation
+
+- One worktree per worker: `worktrees/<ID>/<subtask>`.
+- Branch naming: `w/<ID>.<subtask>-<slug>`.
+- One SQLite file per worktree: `runtime/<ID>.<subtask>/state.db`.
+- One port per worker: take the next free slot from `runtime/ports/`, never reuse
+  a fixed port.
+- Never share a working tree between two agents.
+
+## Subtasks and resources
+
+- Subtasks are created by the orchestrator only.
+- Put a brief in `resources/<ID>.md` only when the task is long or has a real fork.
+- Add a row to `decisions.md` only for choices that must not be re-litigated.
+  Reference the decision id in the task (`decision: D4`).
+
+## Status contract
+
+Every agent ends its turn with a status block. The supervisor parses it:
+
+```
+STATUS: idle | working | review | blocked | needs-human
+TASK: <ID>
+NEXT: <one line>
+```
+
+## Hosts
+
+The protocol is file-based, so OpenCode and Claude Code can share it without
+talking to each other:
+
+- OpenCode: `opencode run --session <sid> --agent manager --auto "TICK"`
+- Claude Code: `claude -p --resume <sid> "TICK"`
+
+Each host keeps its own sessions and worktrees; the board and git are the
+handoff. On the same disk, claims are atomic. Across machines, the claim is the
+push of the move; the loser rebases and takes another task.

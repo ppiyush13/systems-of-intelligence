@@ -161,3 +161,7 @@ coverage/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# factory
+runtime/
+worktrees/
