@@ -23,7 +23,21 @@ Updated 2026-12-11. Read this first, then the `factory` skill, then `board.md`.
 - Home: **Baikonur Cosmodrome** (45.965, 63.305), corridor 35-95 deg
 - Match server: `https://space-race.durableintel.com`
 - Team token: macOS Keychain, service `spacerace-team`, account `Orbital Foundry`
-- Match is paused at tick 0; 2.5 s per tick, 10,080 ticks.
+- Match is **running** (tick ~325, 40 companies); 2.5 s per tick, 10,080 ticks.
+
+## Live telemetry shape
+
+`telemetry_pulse` is nested:
+
+```json
+{"seq":491,"tick":325,"kind":"telemetry_pulse",
+ "data":{"cash":4000000,"home_weather":{"clearance":"scrub"},
+         "assemblies":[...]}}
+```
+
+Read cash from `telemetry.data.cash`, weather from
+`telemetry.data.home_weather.clearance`. The control loop currently reads
+`telemetry.cash_usd` and is wrong until T5 fixes it.
 
 ## Cloud
 
