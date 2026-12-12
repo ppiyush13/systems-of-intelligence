@@ -1,0 +1,30 @@
+# Fable decisions (append-only)
+
+## F1 — tick 2335 — Thesis change: compute, not beamers; LEO + self-repair pathfinder (~$440K)
+Evidence (measured this session):
+- Leader Banjo NEV 22.1M (t2014) -> 25.6M (t2168) = +$22.9K/tick. World compute supply 63.6 PFLOP x $437 = $27.8K/tick.
+  => Banjo's NEV is compute revenue (~12 clusters, off-Earth assets $1.87M). Not escrow/stockpile.
+- compute_cluster: 4.5 PFLOP x ~$437 = ~$1,950/tick/cluster vs our LEO beamer measured ~$480/tick.
+- ion/NTP/shipyard frames are vacuum-only (cannot be built on Earth) -> no cheap ion route to MEO.
+- leo_return -> meo_ring planes differ by ~52 deg (RAAN 112 vs 45): chemical transfer ~4.5-5.2 km/s. A 2-stage max-size
+  vehicle cannot deliver even 10 t; needs 3 stages + unknown transit rules. Parked as Play A2 research.
+- Off-Earth repair needs a co-located Fabricator/ShipyardCore (receipt t1592). We hold 4.8 t structural_parts + 12.3 t metals at leo_return.
+- leo_return hazard fell: debris 13.85 t, risk 59% (was 100%).
+- Flight stand t2333: Starter Lifter + ascent_v2 (mu derived from local_g) lifts 13.5 t to 171x428 km, 11.7 t prop left. PASS.
+Decision: fly `compute_fab_sat` (frame_orbital + compute_cluster + fabricator + 3 solar + 2 radiator, 13.45 t) to leo_return
+on a new Starter Lifter. It self-repairs from parts already in orbit and becomes the repair tender for later compute sats.
+Cost: sat ~$174K + lifter $169K + fuel ~$97K = ~$440K (< $800K unproven cap; cash stays > $2.4M).
+EV: $1.7-1.95K/tick. Break-even ~250 ticks. If repair holds: ~7,400 ticks -> ~$12M. If repair fails and it erodes at 1%/tick: ~-$250K.
+Scale trigger: 50 ticks of stable health with repair working and compute revenue > $1.5K/tick -> build pure compute sats (11.9 t) in volume.
+
+## F2 — tick 2520 — Scale compute_sat_2c: 4 launches (~$1.95M), draw $800K credit
+Measured: cfs_1 health 1.00 after 150 ticks in leo_return (erosion ~0), ~$1,130/tick. c2_1 (2 clusters, 4 solar, 2 radiators, 13.2 t)
+~$1,700/tick, bus 295-322 K, power ratio 0.88-1.0. Compute price $344 at world supply 122 PFLOP (cap 99) and falling as supply grows.
+Unit cost $486K (lifter 169 + kit 218 + fuel 99). Payback ~290 ticks at today's price, ~410 ticks if price falls to $210. 7,550 ticks left.
+Credit: $800K draw costs $16K fee + $120/tick; repaid from revenue. Keeps cash >= $1.0M. Risk: single-node Kessler exposure at leo_return.
+
+## F3 — tick 2560 — 3 more compute_sat_2c, draw $1.5M credit (debt -> $2.3M)
+Measured t2540-2559: 6 sats, all health >= 0.99, fleet compute revenue $9,340/tick. leo_return debris 2.15 t / risk 35% (catalog t2544).
+Compute price $268 at 201 PFLOP world supply (cap 100). Marginal 2c sat: gross ~$1,470/tick, minus ~$210/tick price cannibalisation
+of our fleet = ~$1,260/tick net; unit cost $486K + ~$75/tick interest -> payback ~410 ticks; 7,500 ticks left.
+Cash stays >= $1.0M (revenue is adding ~$9K/tick). Lifters are scrapped the tick they arrive (lifter_c3 was struck after 7 ticks idle).

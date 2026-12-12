@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// Fleet daemon (fast loop). Reads telemetry_pulse rows the ingestor writes to SQLite and acts:
+//  1. repair: any assembly below REPAIR_BELOW health -> repair_assembly (free: fabricator on cfs_1 + parts at leo_return)
+//  2. reinvest: when cash clears the floor + unit cost and marginal payback fits the remaining match -> run campaign.mjs for 1 unit
+//  3. deleverage: once reinvestment stops paying, repay credit from cash above the floor
+//  4. KPIs + alerts to runtime/ops/fleet-status.json and runtime/ops/fleet.log
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+
+const CFG = { FLOOR: 1_000_000, UNIT_COST: 490_000, UNIT_PFLOP: 5.6, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
+  MAX_PAYBACK_FRAC: 0.4, MAX_UNITS: 30, KIT_BP: "compute_sat_2c", PROG: "compute_sat_v3", PREFIX: "c2" };
+const base = "https://space-race.durableintel.com";
+const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
+const db = new DatabaseSync("runtime/local/state.db", { readOnly: true });
+const stateFile = "runtime/ops/fleet-state.json";
+const st = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : { nextIdx: 9, lastRepair: {}, lastInvestTick: 0, alerts: [] };
+const save = () => fs.writeFileSync(stateFile, JSON.stringify(st));
+const log = (m) => { const line = `${new Date().toISOString()} ${m}`; console.log(line); fs.appendFileSync("runtime/ops/fleet.log", line + "\n"); };
+const post = async (actions, key) => {
+  try {
+    const r = await fetch(base + "/v1/company/actions", { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: JSON.stringify({ idempotency_key: key, actions }) });
+    log(`POST ${key} -> ${r.status}`);
+  } catch (e) { log(`POST ${key} failed: ${e.message}`); }
+};
+const pulse = () => { const r = db.prepare("select payload from packets where kind='telemetry_pulse' order by seq desc limit 1").get(); return r ? JSON.parse(r.payload).data : null; };
+const pulseAt = (tick) => { const r = db.prepare("select payload from packets where kind='telemetry_pulse' and tick<=? order by tick desc, seq desc limit 1").get(tick); return r ? JSON.parse(r.payload).data : null; };
+let macro = null, macroTick = 0, campaign = null, lastTick = 0;
+
+async function refreshMacro(tick) {
+  if (tick - macroTick < 15) return;
+  try { const j = await (await fetch(base + "/v1/market/macro")).json(); macro = j.sectors.orbital_compute; macroTick = tick; } catch {}
+}
+
+
+// 5. reconcile (every 40 ticks, inside the free compact-telemetry quota): heals state lost to server rollbacks or
+//    interrupted campaigns: missing autonomy programs/bindings, undeployed kits in orbit, idle spent stages, low spares.
+let lastRecon = 0;
+async function reconcile(tick) {
+  if (tick - lastRecon < 40 || campaign) return; lastRecon = tick;
+  let j; try { j = await (await fetch(base + "/v1/company/telemetry", { headers: { authorization: `Bearer ${tok}` } })).json(); } catch { return; }
+  if (!j?.company) return;
+  const acts = [];
+  const progs = Object.values(j.company.site_autonomy_programs ?? {}).map((x) => x.name);
+  for (const [name, file] of [["compute_sat_v3", "ground/flight/onboard/compute_sat_v3.py"], ["beamer_sat_v2", "ground/flight/onboard/beamer_sat.py"]])
+    if (!progs.includes(name)) acts.push({ kind: "upload_site_autonomy", name, source: fs.readFileSync(file, "utf8") });
+  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v2" : "compute_sat_v3");
+  const idOf = (name) => Object.values(j.company.site_autonomy_programs ?? {}).filter((x) => x.name === name).map((x) => x.id);
+  for (const k of Object.values(j.payload_kits ?? {})) if (k.node_id === "leo_return") {
+    acts.push({ kind: "deploy_kit", kit_id: k.id, label: k.label }, { kind: "bind_site_autonomy", assembly_id: k.label, program_id: progFor(k.label) },
+      { kind: "set_policy", assembly_id: k.label, enabled: true, duty_cycle: 1.0, ...(/beamer/.test(k.label) ? { power_beam_target_node: "earth" } : {}) });
+  }
+  for (const a of Object.values(j.assemblies ?? {})) {
+    if (a.node_id !== "leo_return" || a.in_transit) continue;
+    if (/^lifter/.test(a.label)) { acts.push({ kind: "scrap_assembly", assembly_id: a.id }); continue; }
+    const want = progFor(a.label);
+    if (!idOf(want).includes(a.site_autonomy_program_id)) acts.push({ kind: "bind_site_autonomy", assembly_id: a.id, program_id: want });
+  }
+  const inv = j.inventories?.leo_return ?? {};
+  st.spares = { avionics: inv.avionics ?? 0, parts: inv.structural_parts ?? 0, tick };
+  if ((inv.avionics ?? 0) < 0.8) log(`ALERT low avionics spares at leo_return: ${(inv.avionics ?? 0).toFixed(2)} t`);
+  save();
+  if (acts.length) { log(`RECONCILE ${acts.length} actions: ${acts.map((a) => a.kind).join(",")}`); await post(acts.slice(0, 60), `fleet-recon-${tick}`); }
+  else log(`RECONCILE ok: nev ${Math.round(j.score?.net_economic_value)} spares av ${(inv.avionics ?? 0).toFixed(2)} parts ${(inv.structural_parts ?? 0).toFixed(0)}`);
+}
+
+async function step() {
+  const p = pulse(); if (!p || p.tick === lastTick) return; lastTick = p.tick;
+  const tick = p.tick, left = CFG.MATCH_TICKS - tick, asms = p.assemblies ?? [];
+  await refreshMacro(tick);
+  await reconcile(tick);
+  // KPIs over a 30-tick window (3-tick lighting/pass cycle averages out)
+  const p0 = pulseAt(tick - 30);
+  const span = p0 ? tick - p0.tick : 0;
+  const revTick = span > 0 ? ((p.orbital_compute_revenue_usd + p.beamed_power_revenue_usd) - (p0.orbital_compute_revenue_usd + p0.beamed_power_revenue_usd)) / span : 0;
+  const sats = asms.filter((a) => a.node_id !== "earth_baikonur" && !/^lifter/.test(a.label));
+  const minH = sats.reduce((m, a) => Math.min(m, a.health), 1);
+  // 1. repair
+  for (const a of sats) {
+    if (a.health < CFG.REPAIR_BELOW && a.battery_kwh >= 16 && tick - (st.lastRepair[a.assembly_id] ?? 0) >= 2) { // repair needs ~15 kWh on the target's battery
+      st.lastRepair[a.assembly_id] = tick; save();
+      log(`REPAIR ${a.label} health=${a.health}`);
+      await post([{ kind: "repair_assembly", assembly_id: a.assembly_id }], `fleet-repair-${a.assembly_id}-${tick}`);
+    }
+    if (a.health < 0.3 && !st.alerts.includes(a.assembly_id)) { st.alerts.push(a.assembly_id); save(); log(`ALERT ${a.label} health ${a.health} < 30%`); }
+  }
+  // 2/3. capital allocation
+  let decision = "hold", payback = null, marginal = null;
+  if (macro && revTick > 0 && span >= 20) {
+    const k = 0.65 / macro.demand_capacity, P = macro.clearing_price_usd, Q = macro.tick_world_supply;
+    const dPfrac = -(k * CFG.UNIT_PFLOP) / (1 + k * Q);              // relative price change from one more unit
+    const perSat = revTick / Math.max(1, sats.length);
+    marginal = perSat * (1 + dPfrac) + revTick * dPfrac - CFG.UNIT_COST * 0.00015; // net of cannibalisation and interest
+    payback = marginal > 0 ? CFG.UNIT_COST / marginal : Infinity;
+    const investable = payback < left * CFG.MAX_PAYBACK_FRAC && sats.length < CFG.MAX_UNITS;
+    const wx = p.home_weather?.clearance;
+    if (investable && !campaign && p.cash - CFG.UNIT_COST >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 12 && minH >= 0.8) {
+      decision = "invest"; st.lastInvestTick = tick; const idx = st.nextIdx++; save();
+      log(`INVEST unit ${CFG.PREFIX}_${idx}: marginal $${marginal.toFixed(0)}/tick payback ${payback.toFixed(0)} ticks, ${left} left, cash ${p.cash.toFixed(0)}`);
+      campaign = spawn("node", ["ground/ops/campaign.mjs", CFG.KIT_BP, CFG.PROG, CFG.PREFIX, String(idx), "1"], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
+      campaign.on("exit", (c) => { log(`campaign exit ${c}`); campaign = null; });
+    } else if (!investable && p.credit_debt > 1 && p.cash - CFG.FLOOR > 50_000 && tick % 10 === 0) {
+      const amt = Math.min(p.credit_debt, p.cash - CFG.FLOOR);
+      decision = "repay"; log(`REPAY ${amt.toFixed(0)} (payback ${payback === Infinity ? "inf" : payback.toFixed(0)} > ${(left * CFG.MAX_PAYBACK_FRAC).toFixed(0)})`);
+      await post([{ kind: "repay_credit", amount: Math.floor(amt) }], `fleet-repay-${tick}`);
+    }
+  }
+  const status = { tick, left, cash: p.cash, debt: p.credit_debt, sats: sats.length, minHealth: minH, maxTemp: sats.reduce((m, a) => Math.max(m, a.bus_temp_k), 0),
+    revPerTick: Math.round(revTick), computeRev: p.orbital_compute_revenue_usd, price: macro?.clearing_price_usd, worldSupply: macro?.tick_world_supply, marginal, payback, decision };
+  fs.writeFileSync("runtime/ops/fleet-status.json", JSON.stringify(status));
+  if (tick % 50 === 0) log(`STATUS ${JSON.stringify(status)}`);
+}
+log("fleet daemon up " + JSON.stringify(CFG));
+for (;;) { try { await step(); } catch (e) { log("step error " + e.message); } await new Promise((r) => setTimeout(r, 1200)); }
