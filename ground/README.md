@@ -39,6 +39,10 @@ npm run lint -- ground/flight/onboard/ascent.py step
 npm run control -- --db runtime/state.db
 npm run control -- --db runtime/state.db --live --once
 
+# authoritative local recorder: tmux + caffeinate + backups
+SPACERACE_API_URL=... SPACERACE_API_TOKEN=... LIVE=1 factory/scripts/local-run.sh
+factory/scripts/local-stop.sh
+
 # status endpoint (served by the ingestor)
 curl -s localhost:8080/status
 

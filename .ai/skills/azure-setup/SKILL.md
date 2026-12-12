@@ -182,3 +182,20 @@ writer.
 - Query without a DB client: `GET /recent?kind=telemetry_pulse&limit=50`.
 - If persistence is ever needed, mount Azure Files and set SQLite
   `journal_mode=DELETE` (WAL does not work on network filesystems).
+
+## 12. Local recorder (authoritative)
+
+`factory/scripts/local-run.sh` starts a tmux session with:
+
+- `ingest`: `caffeinate -dimsu node ground/ingestor/main.js --db runtime/local/state.db --status-port 8081`
+- `backup`: `VACUUM INTO` a timestamped copy every 5 minutes, keep 48
+- `control`: only when `LIVE=1`
+
+```bash
+SPACERACE_API_URL=... SPACERACE_API_TOKEN=... LIVE=1 factory/scripts/local-run.sh
+tmux attach -t spacerace
+factory/scripts/local-stop.sh
+```
+
+The cloud app stays read-only; only the local control loop posts actions.
+Backups: `runtime/local/backups/state-*.db`.
