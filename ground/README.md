@@ -63,8 +63,33 @@ npm test
 | RK4 vertical twin | working (1D, not the server's polar model) |
 | Onboard ascent controller | prototype, lints clean |
 | Lambert / porkchop | not implemented; add behind `astro/kepler.js` |
-| Control loop | dry-run only; wire posting for live |
+| Control loop | pure policy (`control/policy.js`) for fuel, launch and sell; posts only with `--live`; thresholds and keys are assumptions (see below) |
 | Strategy layer | placeholder |
+
+## Control policy
+
+`ground/control/policy.js` is pure: `decide(packet, config, memory)` returns
+actions in the order sell, fuel, launch. Run it with an optional JSON override:
+
+```bash
+npm run control -- --db runtime/state.db --config my-config.json          # dry run
+npm run control -- --db runtime/state.db --config my-config.json --live --once
+```
+
+Config sections (defaults in `DEFAULT_CONFIG`; a file overrides one level per section):
+
+- `cash.reserve_usd` (500000): cash kept back; fuel spends only above it.
+- `prices`: fallback USD per tonne when telemetry has no `prices`.
+- `cooldown_ticks` (5): minimum ticks between repeats of the same action key.
+- `fuel`: `enabled`, `target_t` (100), `mix` (lox 0.78, lch4 0.22), `min_buy_t`, `min_health`.
+- `launch`: `enabled`, `kind` ("launch"), `min_fuel_t`, `allowed_clearance` (["clear"]),
+  `min_health`, `min_battery_kwh`, `lat_deg`, `min_azimuth_deg`, `max_azimuth_deg`,
+  `target_inclination_deg`, `azimuth_deg` (null = computed), `extra` ({}).
+- `sell`: `enabled`, `keep_t` ({}), `min_price_usd` ({}), `max_t_per_tick` (50).
+
+Unverified assumptions: the launch action shape, the fuel mix, the
+`inventory` and `prices` telemetry keys, and every price and threshold above.
+None of these has been checked against the live server.
 
 `ground/flight/onboard/ascent.py` stays Python on purpose: the sim's onboard VM
 only accepts that Python subset. Everything that runs on your side is Node.
