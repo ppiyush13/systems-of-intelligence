@@ -194,3 +194,12 @@ tools: Agent(orchestrator, worker), Read, Grep, Glob, Bash
 
 The manager prompt still says to spawn only orchestrators; listing `worker`
 just makes the type visible to the orchestrator's Agent tool.
+
+### Run modes (both hosts)
+
+- `run factory` → only S1, the smoke task.
+- `run factory all` → every todo task, one orchestrator per task.
+- `run factory T1,T2` → only those tasks.
+
+The wrapper sends plain text, so the manager prompt now encodes these modes.
+The slash command and the wrapper behave the same.
