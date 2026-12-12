@@ -31,7 +31,7 @@ for (let i = Number(first); i < Number(first) + Number(count); i++) {
     { kind: "spot_trade", node_id: "earth", commodity: "lox", delta_tonnes: 414.1 },
     { kind: "spot_trade", node_id: "earth", commodity: "lch4", delta_tonnes: 90.2 },
     { kind: "spot_trade", node_id: "earth", commodity: "lh2", delta_tonnes: 15.75 },
-    { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v3" },
+    { kind: "bind_flight_software", assembly_id: L, phase: "ascent", program_id: "ascent_v4" },
     { kind: "bind_flight_software", assembly_id: L, phase: "booster_landing", program_id: "booster_rtls_v1" },
     { kind: "refuel_assembly", assembly_id: L, lox_tonnes: 414.07, lch4_tonnes: 90.2, lh2_tonnes: 15.73 },
     { kind: "launch_transit", assembly_id: L, destination_node: "leo_return", launch_azimuth_deg: 63.4, kits: [K] });
