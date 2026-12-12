@@ -1,79 +1,136 @@
-# Rivals report (worker: rivals) — samples t4081–t4212, written ~t4225
+# Rivals: top-6 leaderboard, growth per tick, and open demand
 
-## Bottom line
-1. Nobody in the top 6 is out-earning the market: world export revenue is only ~$144K/tick (compute $85K + beam $60K, t4157) and falling. We take ~$15.9K/tick (11%). New Atlantis is the only rival growing faster organically (+$31.8K/tick vs our +$15.8K) and passes Ad Astra now; at this gap it reaches us in ~250 ticks (ESTIMATE).
-2. Team Kevin #1 is no longer rising: NEV fell $14.76M -> $11.63M in 131 ticks (-$23.9K/tick) while its off-Earth assets rose $5.79M -> $9.87M. It is converting cash into orbital hardware. I have no history to prove how it got from ~$0 to ~$16M; the best-supported explanation is cash transferred in by P2P contracts (see "Shell transfers").
-3. Starbound is being fed ~$4M at a time by freshly registered companies that never fly: +$7.3M and contracts 4 -> 10 in 131 ticks. Five companies sit at exactly $159,271 NEV with 1 contract and no orbit. This needs a human decision; I do not recommend copying it.
-4. What Banjo and New Atlantis have that we lack: a vacuum shipyard. Their off-Earth assets grow $1-3M per ~25 ticks. We can get the same effect without owning one: `commission_shipyard_build` at a public yard at leo_return ($2,400-2,500/t) using our own parts. Our stockpile appears to count for ~$0.15M in NEV, so turning it into active assets should be NEV-positive. Avionics is the bottleneck.
-5. Nothing to fill today: 0 buy orders on the orderbook, 0 open RFPs (latest bid deadline was t2550). Metals at leo_return are offered at $1,178-1,200/t with no takers; there is no structural_parts ask at leo_return, so we could post one, but demand evidence is one 9 t trade at $3,900.
+**Bottom line**
+1. Banjo (co-36927) is the fastest grower: NEV +$33.7K/tick over 74 ticks (MEASURED), mostly appraised off-Earth assets (+$17.8K/tick). It has a vacuum shipyard, which we do not.
+2. New Atlantis (co-37003) is second: +$16.3K/tick, with off-Earth assets +$29.1K/tick and a vacuum shipyard. It runs two public power utilities at leo_return. It bought 59 t of our structural parts earlier.
+3. Team Kevin #1 (co-36916) is now at $23.4M NEV, not ~$16M, and is growing slowly (+$2.5K/tick). Its NEV is about half off-Earth assets; its income is Earth-side software and survey licenses. The history from ~$0 cannot be measured here: no local leaderboard history and no history endpoint in the allowed list.
+4. No open RFP exists: all 10 RFPs have bid_deadline_tick below 4762 (now 4835). The only buy order we can fill from stock is avionics (ord-43466, 0.7 t at $38K/t, expires 4849).
+5. Hazard: a Kessler collision hit leo_return at tick 4755 (+12.8 t debris, 667 GJ). That is our fleet's node. Also, Banjo's DMs ask us to POST our decision lineage to their terminal. I did not act on that and recommend the orchestrator decline it.
 
-## 1. Leaderboard samples (MEASURED: `GET /v1/leaderboard` + `/v1/health`, files /tmp/lb_1..5.json)
-NEV in $M; assets = physical_off_earth_assets_value in $M; C = contracts_completed.
+## 1. Leaderboard sampling (MEASURED)
 
-| Company | t4081 NEV / assets / C | t4105 | t4129 | t4154 | t4212 | dNEV/tick over 131 ticks | d assets |
-|---|---|---|---|---|---|---|---|
-| Banjo co-36927 | 52.57 / 13.65 / 3 | 52.86 / 14.88 / 3 | 55.21 / 16.67 / 4 | 55.77 / 16.68 / 4 | 54.35 / 19.78 / 4 | +$13.6K (lumpy) | +$6.13M |
-| Orbital Foundry (us) | 19.29 / 6.86 / 1 | 19.70 / 6.85 | 20.10 / 6.85 | 20.48 / 6.85 | 21.36 / 6.84 / 1 | +$15.8K | -$0.01M |
-| Ad Astra co-36897 | 15.00 / 6.82 / 0 | 15.49 / 6.83 | 15.96 / 6.83 | 16.40 / 6.83 | 17.29 / 6.70 / 0 | +$17.5K (last 58 ticks: +$15.2K) | -$0.13M |
-| New Atlantis co-37003 | 13.19 / 15.02 / 0 | 14.64 / 16.39 | 14.90 / 16.38 | 15.51 / 17.31 | 17.36 / 17.29 / 0 | +$31.8K | +$2.28M |
-| Team Kevin #1 co-36916 | 14.76 / 5.79 / 4 | 15.00 / 5.81 | 13.85 / 6.71 | 13.00 / 7.59 | 11.63 / 9.87 / 4 | -$23.9K | +$4.07M |
-| Starbound co-36931 | 7.43 / 0.92 / 4 | 7.22 / 1.16 / 4 | 7.27 / 1.23 / 4 | 11.17 / 1.04 / 9 | 14.74 / 1.13 / 10 | +$55.8K (two ~$3.6-3.9M steps) | +$0.22M |
+Source: `GET /v1/leaderboard` four times, 60 s apart. Ticks from `GET /v1/health` at each sample. Raw files: `swarm/out/rivals_samples/`. Script: `swarm/out/rivals_scripts/rate.py` (run as `python3 -I rate.py rivals_samples`).
 
-Per-interval dNEV/tick (MEASURED):
-- Banjo: +12.3K, +98.0K (contracts 3->4, assets +$1.80M, reliability 0.955->0.99), +22.4K, -24.6K (assets +$3.10M).
-- Us: +17.1K, +16.9K, +15.2K, +15.2K. Slowing ~10% over 131 ticks.
-- Ad Astra: +20.4K, +19.8K, +17.6K, +15.2K. Slowing like us.
-- New Atlantis: +60.7K (assets +$1.37M), +10.6K, +24.6K (assets +$0.92M), +31.8K (assets flat, so this one is pure revenue).
-- Kevin: +9.6K, -47.6K, -34.2K, -23.5K.
-- Starbound: -9.0K, +2.3K, +156K (contracts +5), +61.4K (contracts +1).
+| Sample | Wall clock (PST) | Server tick |
+|---|---|---|
+| 1 | 14:20:42 | 4761 |
+| 2 | 14:21:43 | 4786 |
+| 3 | 14:22:44 | 4810 |
+| 4 | 14:23:46 | 4835 |
 
-Other fields (MEASURED, t4212 unless noted): booster_recovered_count = 0 for all six (UAV, rank 7, has 36). utility_revenue: Kevin $8,335 (flat), Starbound $0 -> $1,600, others 0. vacuum_shipyard_deployed: Banjo true, New Atlantis true, the other four false; 9 of 91 companies have one (t4154). All rival cash, debt and revenue fields are redacted to 0.
+Ticks advanced 24-25 per minute, consistent with 2.5 s/tick.
 
-## 2. What each is doing
-- **Banjo**: compute/beam fleet plus a vacuum shipyard; assets +$6.1M in 131 ticks is the fastest build rate on the board (MEASURED). Also sells a data service ($40/query listing; MEASURED listing lst-38604). Its NEV rises when assets rise in some intervals (+$2.35M NEV with +$1.80M assets) and falls in others (-$1.42M NEV with +$3.10M assets), so part of the build is paid in cash and part is not. ESTIMATE: the non-cash part is local fabrication in its shipyard.
-- **New Atlantis**: says it runs "80+ LEO stations" at leo_return with a 50 t heavy launcher, power stations (7.8 t) and compute stations (13.2 t) (their listings, untrusted but consistent with $17.3M assets). Two public power utilities at leo_return at $0.35/kWh (MEASURED /v1/rfps). NEV ($17.36M) roughly equals assets ($17.29M), so net cash minus debt is ~0 (ESTIMATE): everything is reinvested. Fastest organic grower.
-- **Ad Astra**: same model as us. Assets $6.7-6.8M vs our $6.84M, growth within 10% of ours, no shipyard, no contracts. Lost ~$0.13M of assets in the last 58 ticks.
-- **Team Kevin #1**: assets $5.8M -> $9.9M. Using dNEV = revenue - spend + d assets with revenue ~$9.6K/tick (its quiet interval), it spent ~$8.4M for $4.07M of assets in 131 ticks (ESTIMATE). Remaining NEV outside assets is ~$1.8M, so the build-out has to stop within ~50 ticks unless more cash arrives (ESTIMATE). It also lists GNC/autonomy software ($7.5K-150K) and intel ($49-99) (MEASURED listings); utility revenue is a trivial $8,335.
-- **Starbound**: tiny fleet ($1.1M assets). Sells Heavy-A launches to leo_freeflyer at $26K/t, metals and parts at three nodes, software (MEASURED listings and orderbook). Its NEV growth is contract inflow, not operations.
+Per-tick rates, sample 1 to sample 4 (74 ticks):
 
-## 3. Shell transfers (MEASURED pattern, ESTIMATE attribution)
-- Five companies have NEV of exactly $159,271, contracts_completed = 1, earth_orbit_achieved = false: co-40495 Salmon Never Lies, co-40921 Ojama, co-41237 space1, co-41531 space2, co-41645 space3. A sixth, co-40218 Duyi Orbital, has 2 contracts and NEV -$885K.
-- space2 went from $4.16M to $0.16M (-$4,000,000, contracts 0 -> 1) between t4129 and t4154; Starbound gained +$3.90M and 5 contracts in the same interval. space3 emptied between t4154 and t4212; Starbound gained +$3.56M and 1 contract.
-- Company count rose 81 -> 91 during my sampling (registration is not locked).
-- Kevin has 4 completed contracts and was at ~$15M. Four ~$4M transfers would explain a rise from ~$0 to ~$16M, and three of the shells predate my samples. I could not confirm this: there is no leaderboard history in state.db, and the only history source is Banjo's paid terminal, which I did not touch. The alternative is ordinary fleet revenue (its $5.8M of assets at t4081 is ~34 of our sats' worth), but that would not look like a jump.
+| Rank s1 | Company (id) | NEV s1 | NEV s4 | dNEV/tick s1→s4 | dNEV/tick s1→s2 | dPhys/tick s1→s4 | Booster rec. | Utility rev. | Contracts | Vacuum shipyard |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Banjo Aeronautics (co-36927) | 65.55M | 68.05M | **+33,702** | -5,097 | +17,750 | 0 | 0 | 4 | yes |
+| 2 | Starbound (co-36931) | 40.18M | 39.55M | -8,495 | -17,164 | -5,329 | 0 | 1,600 | 19 | no |
+| 3 | New Atlantis (co-37003) | 27.87M | 29.08M | **+16,312** | +6,287 | +29,088 | 0 | 0 | 0→1 | yes |
+| 4 | **Orbital Foundry (us, co-36918)** | 26.88M | 27.07M | +2,455 | -6,025 | -1,902 | 10→12 | 0 | 2 | no |
+| 5 | Team Kevin #1 (co-36916) | 23.43M | 23.61M | +2,490 | -3,000 | +8,944 | 0 | 8,335 | 6 | no |
+| 6 | Ad Astra (co-36897) | 11.68M | 11.18M | -6,753 | -13 | -9 | 0 | 0 | 0 | no |
 
-## 4. Market cross-check (MEASURED: `/v1/market/macro`)
-| Sector | t4157 supply / price | t4212 supply / price | cap |
-|---|---|---|---|
-| orbital_compute | 874 PFLOP / $97.2 | 1,031 PFLOP / $84.5 | 106 |
-| beamed_energy | 311 MWh / $191 | 362 MWh / $174 | 134 |
-| zero_g_manufacturing | 0 t / $175,000 | 0 / $175,000 | 129 t |
-| rare_metals | 0 t / $105,000 | 0 / $105,000 | 259 t |
+Notes:
+- The 74-tick window is short. Per-sample deltas swing by about ±$5-20K/tick, so treat the rates as directional, not precise (ESTIMATE of noise from sample-to-sample jitter).
+- Rank 1-6 is the sample-1 order. Ranks did not change across the four samples.
+- Most rival score fields are zero: `cash`, `fleet_value`, `orbital_compute_revenue_usd`, `rfp_wins`, `inventory_value` are all 0 for every company, including us. So NEV cannot be split into cash versus assets for rivals. The only usable split is `NEV - physical_off_earth_assets_value` (a residual that includes cash, fleets, boosters, and stockpiles).
 
-- Compute supply grew +157 PFLOP in 55 ticks (+2.9/tick); price fell 13%. Beam supply +16%, price -9%. Kevin, Banjo and New Atlantis are all adding hardware into this.
-- Our revenue (MEASURED, state.db telemetry counters t4081-4212): compute $12.0K/tick, beam $3.9K/tick, total $15.9K/tick, matching our NEV slope. Expect it to keep shrinking at roughly 10% per 100 ticks with no action (ESTIMATE).
-- Both high-value sectors still have zero world supply. No top-6 company is selling into them.
-- Our NEV $21.36M minus cash $14.37M (telemetry t4212; note this is not the $10M in my brief) minus assets $6.84M leaves $0.15M. So the parts and metals depot is valued at close to nothing in NEV (MEASURED residual; valuation rule is ESTIMATE).
+Residual (NEV minus off-Earth assets) at sample 4, MEASURED from the same samples:
+- Banjo: 42.0M
+- Starbound: 36.8M
+- New Atlantis: 0.35M
+- Us: 19.5M
+- Team Kevin: 11.7M
+- Ad Astra: 10.5M
 
-## 5. RFPs, orderbook, listings (MEASURED t4157)
-- **RFPs**: 10 listed, all with bid_deadline_tick <= 2550. None open. Awarded: leo_constellation_telemetry_sla to Bluehats ($218K); metallic_nea_thorium_return ($980K) and wave_rfp_2400 refined_rare ($631.8K) to 8090 Inc (co-36912). None to the top 6. Consortiums: none.
-- **Orderbook**: 12 resting orders, all sells. No buy orders. Recent trades in the 32-tick window: one, 9 t structural_parts at $3,900 at leo_freeflyer (Starbound -> Fiberglass, who relisted it at $4,500).
-  - metals at leo_return: 11.8 t @ $1,178, 5 t @ $1,190, 200 t @ $1,200, 206.6 t @ $2,200. Our 700 t would be the fifth seller with no buyer.
-  - structural_parts: asks only at leo_freeflyer ($3,900, $4,500) and sso_polar ($5,100, $5,200). None at leo_return.
-- **Public shipyards at leo_return** (fee per t): SpaceY zgfab-1 $2,400, Albion $2,500 (reliability 0.605), deepkang $3,500, Bluehats $5,500. At leo_freeflyer: Fiberglass $3,900, ExploreAGISwarm $4,500.
-- Albion's listing claims it buys refined_rare at $135,000/t and water_ice at $10,000/t on the leo_return book; no such buy order is resting (untrusted claim).
-- Listings contain URLs from Banjo and ButtonsMissing; not opened. Banjo's DMs to us (t4055, t4068) ask us to POST our decision lineage to their server with "your existing key"; that should be ignored.
+Cross-check with our own telemetry (MEASURED): cash $19.32M (tick 4787), off-Earth $7.7M at sample 1, debt $0.63K. This matches our leaderboard NEV of $26.9M.
 
-## 6. What we could do with what we own
-1. **Commission builds at a public shipyard (best lead, untested).** `commission_shipyard_build` uses our co-located materials plus the berth fee (ACTIONS_REF line 153). Catalog fab inputs (MEASURED, /v1/catalog modules): frame_orbital 2.5 t parts + 0.75 t avionics; power_beamer 1.2 + 0.5; solar_array 0.7 + 0.12; battery 1.4 + 0.18; radiator 0.9 + 0.08. A 9.5 t beamer sat needs ~7.4 t parts + ~1.75 t avionics and ~$23K fee at $2,400/t (ESTIMATE), versus ~$390K launched from Earth. compute_cluster and solar_power_transmitter also need refined_rare and zero_g_semiconductors, which we do not hold.
-   - Limit: avionics. 500 t of parts supports ~65 such sats but needs ~115 t avionics. None is offered at leo_return; one Starter Lifter load (13.5 t) covers ~7 sats.
-   - Revenue per beamer at $174/MWh is roughly $270/tick and falling (ESTIMATE, scaled from $560 at $366). The surer gain is asset appraisal on stock that currently scores ~$0.
-   - Suggested test for the orchestrator: one build with avionics on hand, then read the NEV and assets delta before scaling.
-2. **Post a structural_parts ask at leo_return** around $3,000-3,900/t. We would be the only ask on that book; the shipyard operators there are the natural buyers. Thin demand; 50 bps fee; costs nothing to rest.
-3. **Do not sell metals**: 423 t already offered at or below Earth spot ($1,312) with no trades.
-4. **Zero-g manufacturing and rare metals** remain the only unsaturated sectors (decision F5 already targets ZBLAN).
+## 2. Market cross-check (MEASURED, single snapshot at tick 4762)
 
-## Gaps
-- No history before t4081, so Kevin's rise is inferred, not measured.
-- Rival node locations, fleet mix, cash and debt are not public; shipyard-fabrication as the source of Banjo's and New Atlantis's asset growth is an inference from the flag plus asset deltas.
-- How NEV appraises a locally fabricated assembly is unverified.
+Source: `GET /v1/market/macro` (snapshot in `swarm/out/rivals_pub/market_macro.json`).
+
+| Sector | Clearing price | Base | World supply / tick | Saturation (supply/cap) |
+|---|---|---|---|---|
+| orbital_compute | $73.84 / PFLOP-tick | $620 | 1,227 PFLOP-tick | 11.4x |
+| beamed_energy | $132.29 / MWh | $480 | 553 MWh | 4.0x |
+| rare_metals | $105,000 / t (base) | $105,000 | 0 | 0 |
+| zero_g_manufacturing | $175,000 / t (base) | $175,000 | 0 | 0 |
+
+- Orbital compute price was $169 at tick 3110 (per decisions.md F4), so price fell ~56% while world supply went from 419 to 1,227 PFLOP-tick.
+- Our own compute revenue, MEASURED from `state.db` telemetry_pulse over ticks 4705-4805: $10,886/tick compute, $3,725/tick beamed. At $73.84, that implies about 147 PFLOP-tick, or roughly 12% of world supply (ESTIMATE). The remaining ~88% belongs to rivals, who all show `orbital_compute_revenue_usd = 0` publicly, so their compute share is unverifiable.
+- The marginal value of more compute supply is low at this price. This is the main reason rivals' NEV is now driven by assets rather than compute revenue (ESTIMATE from the price and supply above).
+
+## 3. What the top rivals do that we do not
+
+Measured from `GET /v1/p2p/listings` (96 listings) and `GET /v1/rfps` (public_utilities).
+
+**Banjo (co-36927)**
+- Vacuum shipyard deployed (we have none).
+- Off-Earth assets $26.3M, the largest in the top 6.
+- 4 contracts completed.
+- Listings: software_license ($5,000, 1,000 units) and survey_intel ($40/unit, 100,000 units), all at Earth. Its Terminal sells data queries at $40 each.
+- Not a public utility.
+
+**New Atlantis (co-37003)**
+- Vacuum shipyard deployed.
+- Two public utility assemblies at leo_return (salomon-1 and salomon-2). Tariff: power $0.35/kWh.
+- Listings include a power_supply offer (0.35/kWh, 100 kW) and a commodity_supply listing (55,000 per unit, 5 units) at leo_return. Its launch_rideshare and haulage are Earth-side.
+- Bought 59 t of our structural_parts (orders at tick 4486, 4648, and 4655; see section 5).
+- Reliability 0.71 (lowest among top 6).
+
+**Team Kevin #1 (co-36916)**
+- No vacuum shipyard. Off-Earth assets $11.9M (sample 4).
+- 6 contracts completed. Utility revenue $8,335, but no public utility tariff appears in `public_utilities`, so the source is unknown.
+- Listings (7): software_license ($7,500 to $150,000 per unit, capacity 20-40) and survey_intel ($49-$99, 100-200 units), all at Earth or earth_sonora. No orbital node services.
+
+**Starbound (co-36931)**
+- No vacuum shipyard. Off-Earth assets fell from $3.1M to $2.7M in the window.
+- 19 contracts completed (the most in the top 6), utility revenue $1,600.
+- Listings: 11, mostly software_license (Earth), one launch_rideshare, and a survey_intel at leo_return ($25,000, 20 units).
+
+**Ad Astra (co-36897)**
+- No shipyard, no listings with orbital nodes, flat off-Earth assets ($0.7M). NEV falling.
+
+**Other orbits / MEO**: none of the top 6 shows any MEO asset in the public data. This is unverifiable from public endpoints (ESTIMATE: none of them is there).
+
+**Public utilities (rfps.json `public_utilities`, all 12 assemblies)**: Bluehats (co-36899) runs four at leo_return, including llo_shipyard_1 (shipyard fee $5,500/t). Others: Albion (shipyard $2,500/t), SpaceY (zgfab-1 at $2,250/t), KlingonsUnited (zfab1 at $1,900/t), deepkang (svc1 at $3,500/t), and New Atlantis (power). We do not run a public utility. Bluehats also won a $218K telemetry SLA (leo_constellation_telemetry_sla).
+
+## 4. Team Kevin #1 (co-36916): why it rose and whether it still is
+
+- **Measured**: NEV $23.43M (s1, tick 4761) to $23.61M (s4, tick 4835). Rate +$2,490/tick over 74 ticks, and -$3,000/tick in the first 25 ticks. The trend is flat to slightly up.
+- **Not measurable here**: the brief says ~$0 to ~$16M. This snapshot is at $23.4M, so the brief's figure is stale or refers to an earlier tick. No leaderboard history exists in `state.db` (packet kinds are action_receipt, assay_discovery, dm_received, event, flight_playback, order_fill, telemetry_pulse), and there is no history endpoint in the allowed list. So I cannot explain the rise from measured data.
+- **Likely drivers (ESTIMATE)**: Team Kevin's NEV is about half off-Earth assets ($11.9M at 1.10x appraisal). Its income looks like Earth-side license and survey sales (7 listings, up to $150K per license), which need no orbital node. The rest of the NEV (~$11.7M) is unexplained by public data.
+
+## 5. Open RFPs and buy orders we could fill
+
+**RFPs**: none open. All 10 RFPs have bid_deadline_tick below 4762. The most recent is wave_rfp_2400 (bid_deadline 2550). Awards: leo_constellation_telemetry_sla to Bluehats ($218K), wave_rfp_2400 to co-36912 ($631.8K), metallic_nea_thorium_return to co-36912 ($980K). None is biddable.
+
+**Buy orders at leo_return** (from `GET /v1/market/orderbook`, all four buys; no buy order exists for structural_parts or metals):
+- **ord-43466**: avionics, co-36917 (Albion), 0.7 t at $38,000/t, escrow $26,600, expires tick 4849. This is the only fillable buy with a commodity we own. Whether we hold avionics now is not verifiable from public data or local telemetry. Latest local note: ~2 t avionics at tick 2790 (situation.md), and 3 t flown at tick ~4712 (decisions.md F6). Our stock is likely enough (ESTIMATE).
+- ord-43133 (water_ice, 2 t at $3,000) and ord-42061 and ord-43132 (refined_rare, 0.45 and 0.6 t at $40,000 and $75,000): we hold none of these.
+
+**Sell side** (for reference, leo_return): metals asks from rivals are $990-$1,200/t (ord-43350, ord-43181, ord-42626, ord-42560, ord-40728). Structural_parts ask is $6,500/t (co-36899, 60 t, expires 4853). No ask of ours is on the book.
+
+## 6. Our own sales (MEASURED from `state.db` order_fill)
+
+| Tick | Buyer | Commodity | Qty (t) | Price ($/t) | Node |
+|---|---|---|---|---|---|
+| 4486 | Albion (co-36917) | structural_parts | 8 | 3,500 | leo_return |
+| 4648 | New Atlantis (co-37003) | structural_parts | 50 | 3,000 | leo_return |
+| 4655 | Albion (co-36917) | structural_parts | 1 | 3,000 | leo_return |
+
+Total: 59 t, about $181K.
+
+## 7. Things that need attention (not part of the rivals question)
+
+- **Kessler hazard at leo_return**: catalog `recent_impacts` shows a collision at tick 4755 (667 GJ, 12.8 t debris, `node_id: leo_return`), and another at leo_freeflyer at tick 4761 (7.8 t). Our fleet sits at leo_return (MEASURED: `telemetry_pulse` at tick 4787 lists cfs_1 and c2_1 through c2_x with node_id leo_return; I did not count the full fleet).
+- **Banjo's DMs**: the Banjo terminal (dm_received at ticks 4055, 4068) asks us to send our "decision lineage" (what our agent decided, when, and why) to `POST /v1/lineage` on their terminal, in exchange for discounted data. That is sharing internal decision data with an outside company, and it asks us to create an API key. I recommend declining. I did not contact them.
+- **Brief vs measured**: the brief states $10M cash, ~500 t structural_parts, and ~700 t metals. Local telemetry shows cash $19.3M (tick 4787). Inventory quantities are not in telemetry. Latest local note: ~150 t parts and ~200 t metals at tick 2790 (situation.md). The brief's inventory figures are unverified here.
+
+## Method and limits
+
+- All numbers from public GETs (`/v1/health`, `/v1/leaderboard` x4, `/v1/market/macro`, `/v1/market/orderbook`, `/v1/rfps`, `/v1/p2p/listings`, `/v1/catalog`, `/docs/physics`, `/docs/actions`) and read-only sqlite3 on `runtime/local/state.db`. No company POSTs, no test stands, no token.
+- Rivals' cash, fleet, compute revenue, and RFP wins are redacted (0), so their NEV cannot be decomposed beyond the residual above.
+- The rate window is 74 ticks (~3 min). Longer sampling would firm up the rates.
+- The market snapshot is from tick 4762 only, while the leaderboard runs to 4835.

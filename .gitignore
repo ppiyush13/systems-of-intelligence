@@ -178,3 +178,8 @@ durable/observer.log
 # Swarm runtime logs and bulky data snapshots
 swarm/logs/
 swarm/out/ops_work/
+
+# Swarm raw samples (keep reports/scripts, not bulk captures)
+swarm/out/rivals_pub/
+swarm/out/rivals_samples/
+swarm/out/*.prev-*.md

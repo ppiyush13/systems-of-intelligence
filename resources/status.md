@@ -62,3 +62,40 @@
 - t5329 | NEV $20.78M | cash $17.35M | rev $14792/tick | min health 0.92 | craft 19 | parts 244 t, avionics 0.0 t | boosters 21
   - repairs 2520/3436 ok | compute $161/PFLOP, beam $241/MWh | flags: REPAIR-FAIL 27%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t); NEV down 7.9% in ~100 ticks
   - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5379 | NEV $19.14M | cash $15.29M | rev $16471/tick | min health 0.92 | craft 25 | parts 232 t, avionics 0.0 t | boosters 21
+  - repairs 321/321 ok | compute $170/PFLOP, beam $261/MWh | flags: NEV down 11.2% in ~100 ticks
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5429 | NEV $18.57M | cash $14.59M | rev $25103/tick | min health 0.94 | craft 28 | parts 99 t, avionics 0.0 t | boosters 21
+  - repairs 359/359 ok | compute $228/PFLOP, beam $311/MWh | flags: NEV down 10.7% in ~100 ticks
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5479 | NEV $19.41M | cash $15.02M | rev $23807/tick | min health 0.92 | craft 28 | parts 136 t, avionics 0.0 t | boosters 21
+  - repairs 257/257 ok | compute $223/PFLOP, beam $306/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+- t5470 orchestrator: cancelled both parts sell orders (100 t escrow had pushed free parts to 26.5 t, under the 50 t floor); no fills. Supply flight lifter_sup24 already launched by the daemon. Lesson: sell orders escrow stock; the daemon now owns all parts decisions and I post none.
+
+- t5529 | NEV $20.05M | cash $16.13M | rev $21890/tick | min health 0.92 | craft 28 | parts 94 t, avionics 0.0 t | boosters 21
+  - repairs 177/177 ok | compute $210/PFLOP, beam $283/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5579 | NEV $20.72M | cash $16.46M | rev $20895/tick | min health 0.93 | craft 28 | parts 96 t, avionics 0.0 t | boosters 21
+  - repairs 159/159 ok | compute $202/PFLOP, beam $280/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5629 | NEV $21.20M | cash $17.11M | rev $20182/tick | min health 0.92 | craft 28 | parts 108 t, avionics 0.0 t | boosters 21
+  - repairs 140/140 ok | compute $189/PFLOP, beam $281/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5679 | NEV $22.38M | cash $17.78M | rev $20146/tick | min health 0.93 | craft 28 | parts 103 t, avionics 0.0 t | boosters 21
+  - repairs 99/99 ok | compute $188/PFLOP, beam $254/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5729 | NEV $22.88M | cash $18.75M | rev $19161/tick | min health 0.93 | craft 28 | parts 120 t, avionics 0.0 t | boosters 21
+  - repairs 121/121 ok | compute $189/PFLOP, beam $245/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5779 | NEV $23.39M | cash $19.37M | rev $19696/tick | min health 0.93 | craft 28 | parts 111 t, avionics 0.0 t | boosters 21
+  - repairs 199/199 ok | compute $191/PFLOP, beam $246/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.

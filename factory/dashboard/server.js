@@ -258,6 +258,37 @@ function readBuildTasks(now) {
   return value;
 }
 
+function readSwarmWorkers() {
+  const promptsDir = path.join(ROOT, "swarm/prompts");
+  if (!fs.existsSync(promptsDir)) return [];
+  const now = Date.now();
+  return fs.readdirSync(promptsDir).filter((f) => f.endsWith(".md")).sort().map((f) => {
+    const name = f.replace(/\.md$/, "");
+    const log = path.join(ROOT, "swarm/logs", `${name}.log`);
+    const out = path.join(ROOT, "swarm/out", `${name}.md`);
+    let status = "idle";
+    let ageMin = null;
+    let last = "";
+    if (fs.existsSync(log)) {
+      const st = fs.statSync(log);
+      ageMin = Math.round((now - st.mtimeMs) / 60000);
+      const text = tail(log, 4000);
+      const lines = text.split("\n").filter(Boolean);
+      last = (lines[lines.length - 1] || "").slice(0, 140);
+      if (/^exit /m.test(text)) status = "completed";
+      else if (ageMin < 5) status = "running";
+      else status = "stalled";
+    }
+    return {
+      name,
+      status,
+      ageMin,
+      last,
+      output: fs.existsSync(out) ? `${Math.max(1, Math.round(fs.statSync(out).size / 1024))}K` : "",
+    };
+  });
+}
+
 function readSwarm() {
   const now = Date.now();
   if (swarmCache.value && now - swarmCache.at < 5000) return swarmCache.value;
@@ -333,6 +364,7 @@ function readSwarm() {
   const sessions = agents.filter((a) => a.kind === "session").length;
   const live = agents.filter((a) => a.status === "running").sort((a, b) => a.ageMin - b.ageMin);
   const value = {
+    workers: readSwarmWorkers(),
     company: { running: live.length, agents: live },
     build: {
       agents: agents.length,
@@ -458,6 +490,7 @@ footer{color:var(--dim);padding:0 18px 18px;font-size:11px}
 <section class="tiles" id="top-tiles"><div class="tile"><div class="k">managers</div><div class="v" id="cm">–</div></div><div class="tile"><div class="k">orchestrators</div><div class="v" id="co">–</div></div><div class="tile"><div class="k">workers</div><div class="v" id="cw">–</div></div><div class="tile"><div class="k">match tick</div><div class="v accent" id="mtick">–</div><div class="s" id="mpause">–</div></div><div class="tile"><div class="k">cash</div><div class="v ok" id="cash">–</div></div><div class="tile"><div class="k">packets</div><div class="v" id="rpackets">–</div><div class="s" id="rtick">tick –</div></div><div class="tile"><div class="k">weather</div><div class="v" id="weather">–</div></div><div class="tile"><div class="k">git</div><div class="v" id="git">–</div></div></section>
 <main>
 <section class="swarm" id="company-swarm"><div class="swarmhead"><b>COMPANY OPS SWARM · LIVE</b></div><div class="tiles"><div class="tile"><div class="k">running agents</div><div class="v ok" id="co-run">–</div></div></div><div id="co-list"><div class="meta">loading…</div></div></section>
+<section class="swarm" id="worker-swarm"><div class="swarmhead"><b>READ-ONLY SPECIALISTS</b></div><div id="w-list"><div class="meta">loading…</div></div></section>
 <section class="swarm" id="build-swarm"><div class="swarmhead"><b>BUILD SWARM · THIS REPO</b></div><div class="tiles"><div class="tile"><div class="k">agents</div><div class="v accent" id="b-agents">–</div></div><div class="tile"><div class="k">sub-agents</div><div class="v" id="b-subs">–</div></div><div class="tile"><div class="k">task calls</div><div class="v" id="b-tasks">–</div></div><div class="tile"><div class="k">validators</div><div class="v" id="b-val">–</div></div><div class="tile"><div class="k">board cards</div><div class="v" id="b-board">–</div></div><div class="tile"><div class="k">build steps</div><div class="v ok" id="b-steps">–</div></div></div><div class="roles" id="b-roles"></div><div class="boardbar" id="b-boardbar"></div><div class="agentlist" id="b-tasklist"></div></section>
 <section class="board" id="board"></section><section id="managers"></section>
 </main>
@@ -498,6 +531,8 @@ async function swarm(){
     $id("co-run").textContent = co.running || 0;
     $id("co-list").innerHTML = (co.agents||[]).map(a =>
       '<div class="agentrow"><span class="pill '+esc(a.status)+'">'+esc(a.status)+'</span> <b>'+esc(a.source==="claude"?"claude-code":a.source)+'</b> '+esc(a.kind)+' · '+esc(a.id)+(a.title?' · '+esc(a.title):'')+' · '+esc(a.ageMin)+'m</div>').join("") || '<div class="meta">no live agents</div>';
+    $id("w-list").innerHTML = (s.workers||[]).map(w =>
+      '<div class="agentrow"><span class="pill '+esc(w.status)+'">'+esc(w.status)+'</span> <b>'+esc(w.name)+'</b>'+(w.ageMin!=null?' · '+esc(w.ageMin)+'m':'')+(w.output?' · report '+esc(w.output):'')+(w.last?' · '+esc(w.last):'')+'</div>').join("") || '<div class="meta">no specialists</div>';
     $id("b-agents").textContent = b.agents ?? "–";
     $id("b-subs").textContent = b.subagents ?? "–";
     $id("b-tasks").textContent = b.taskCalls ?? "–";
