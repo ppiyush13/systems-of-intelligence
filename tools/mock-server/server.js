@@ -11,6 +11,20 @@ class State {
     this.tick = 0;
     this.seq = 0;
     this.cash = 4000000;
+    // Mock simplification: one assembly, no real orbital or fuel model.
+    this.weather = "clear";
+    this.inventory = {};
+    this.assemblies = [
+      {
+        assembly_id: "asm_starter_lifter_1",
+        fuel_t: 0,
+        health: 1,
+        has_fault: false,
+        in_transit: false,
+        battery_kwh: 60,
+        node_id: "earth_cape_canaveral",
+      },
+    ];
     this.tickets = new Set();
     this.clients = new Set();
     this.ring = [];
@@ -69,10 +83,31 @@ function readBody(req) {
 
 const PRICES = { lox: 200, lch4: 800, lh2: 5000, rp1: 700, xenon: 120000 };
 
+const FUEL = new Set(["lox", "lch4", "lh2", "rp1"]);
+
+// Mock simplification: all fuel goes into the first assembly, and a launch
+// just marks it in transit and empties its tanks. The real server's
+// semantics are not modelled here.
 function applyAction(state, action) {
   if (action.kind === "spot_trade") {
+    const delta = Number(action.delta_tonnes ?? 0);
     const price = PRICES[action.commodity] ?? 0;
-    state.cash -= Number(action.delta_tonnes ?? 0) * price;
+    state.cash -= delta * price;
+    if (delta > 0 && FUEL.has(action.commodity)) {
+      const first = state.assemblies[0];
+      if (first) first.fuel_t += delta;
+    }
+    if (delta < 0) {
+      const have = state.inventory[action.commodity] ?? 0;
+      state.inventory[action.commodity] = Math.max(0, have + delta);
+    }
+  }
+  if (action.kind === "launch") {
+    const asm = state.assemblies.find((a) => a.assembly_id === action.assembly_id);
+    if (asm) {
+      asm.in_transit = true;
+      asm.fuel_t = 0;
+    }
   }
 }
 
@@ -154,6 +189,9 @@ export function createServer({ host = "127.0.0.1", port = 8787 } = {}) {
         seq: state.seq,
         cash: state.cash,
         actions: state.actions,
+        assemblies: state.assemblies,
+        inventory: state.inventory,
+        weather: state.weather,
       });
     }
 
@@ -202,10 +240,23 @@ export function createServer({ host = "127.0.0.1", port = 8787 } = {}) {
 
   const timer = setInterval(() => {
     state.tick += 1;
+    // Top-level fields are the legacy flat shape; `data` is the live-shaped
+    // telemetry that the control loop and status endpoint read. Snapshots are
+    // cloned so ring packets do not change after they are emitted.
     const packet = state.packet("telemetry_pulse", {
       company_id: "co_mock",
       cash_usd: state.cash,
-      home_weather: "clear",
+      home_weather: state.weather,
+      data: {
+        tick: state.tick,
+        cash: state.cash,
+        credit_debt: 0,
+        command_queue_len: 0,
+        home_spaceport_id: "earth_cape_canaveral",
+        home_weather: { clearance: state.weather, spaceport_id: "earth_cape_canaveral" },
+        assemblies: structuredClone(state.assemblies),
+        inventory: structuredClone(state.inventory),
+      },
     });
     state.broadcast(packet);
   }, 1000);

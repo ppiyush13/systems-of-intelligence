@@ -1,0 +1,116 @@
+[
+ {
+  "seq": 554,
+  "tick": 388,
+  "kind": "telemetry_pulse",
+  "data": {
+   "assemblies": [
+    {
+     "assembly_id": "asm_starter_lifter_1",
+     "battery_kwh": 60,
+     "bus_temp_k": 296,
+     "fuel_t": 0,
+     "has_fault": false,
+     "health": 1,
+     "in_transit": false,
+     "label": "Starter Lifter Mk-I",
+     "link_tier": "high_gain_pass",
+     "node_id": "earth_baikonur",
+     "power_ratio": 1
+    }
+   ],
+   "beamed_power_revenue_usd": 0,
+   "cash": 4000000,
+   "command_queue_len": 0,
+   "credit_debt": 0,
+   "home_spaceport_id": "earth_baikonur",
+   "home_weather": {
+    "clearance": "clear",
+    "cloud_cover": 0.04624666666666666,
+    "lightning_risk": 0,
+    "next_clear_eta_ticks": 0,
+    "spaceport_id": "earth_baikonur",
+    "wind_shear_ms": 6.5200000000000005
+   },
+   "in_transit_count": 0,
+   "orbital_compute_revenue_usd": 0,
+   "tick": 388
+  }
+ },
+ {
+  "seq": 499,
+  "tick": 333,
+  "kind": "telemetry_pulse",
+  "data": {
+   "assemblies": [
+    {
+     "assembly_id": "asm_starter_lifter_1",
+     "battery_kwh": 60,
+     "bus_temp_k": 296.1,
+     "fuel_t": 0,
+     "has_fault": false,
+     "health": 1,
+     "in_transit": false,
+     "label": "Starter Lifter Mk-I",
+     "link_tier": "high_gain_pass",
+     "node_id": "earth_baikonur",
+     "power_ratio": 1
+    }
+   ],
+   "beamed_power_revenue_usd": 0,
+   "cash": 4000000,
+   "command_queue_len": 0,
+   "credit_debt": 0,
+   "home_spaceport_id": "earth_baikonur",
+   "home_weather": {
+    "clearance": "caution",
+    "cloud_cover": 0.32412129787423316,
+    "lightning_risk": 0.2825222101201756,
+    "next_clear_eta_ticks": 0,
+    "spaceport_id": "earth_baikonur",
+    "wind_shear_ms": 25.765324454489857
+   },
+   "in_transit_count": 0,
+   "orbital_compute_revenue_usd": 0,
+   "tick": 333
+  }
+ },
+ {
+  "seq": 497,
+  "tick": 331,
+  "kind": "telemetry_pulse",
+  "data": {
+   "assemblies": [
+    {
+     "assembly_id": "asm_starter_lifter_1",
+     "battery_kwh": 60,
+     "bus_temp_k": 296.1,
+     "fuel_t": 0,
+     "has_fault": false,
+     "health": 1,
+     "in_transit": false,
+     "label": "Starter Lifter Mk-I",
+     "link_tier": "high_gain_pass",
+     "node_id": "earth_baikonur",
+     "power_ratio": 1
+    }
+   ],
+   "beamed_power_revenue_usd": 0,
+   "cash": 4000000,
+   "command_queue_len": 0,
+   "credit_debt": 0,
+   "home_spaceport_id": "earth_baikonur",
+   "home_weather": {
+    "clearance": "scrub",
+    "cloud_cover": 0.47611629604674766,
+    "lightning_risk": 0.4342680628175713,
+    "next_clear_eta_ticks": 1,
+    "spaceport_id": "earth_baikonur",
+    "wind_shear_ms": 36.10837958297065
+   },
+   "in_transit_count": 0,
+   "orbital_compute_revenue_usd": 0,
+   "tick": 331
+  }
+ }
+]
