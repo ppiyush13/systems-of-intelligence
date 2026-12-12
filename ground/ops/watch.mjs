@@ -17,7 +17,7 @@ while (Date.now() < end) {
   }
   // sudden-fall detector (10 s cadence): cash drop not explained by a logged build, craft lost, health or heat excursions
   if (prev) {
-    const dCash = st.cash - prev.cash, recent = fs.readFileSync("runtime/ops/fleet.log", "utf8").slice(-1500);
+    const dCash = st.cash - prev.cash, recent = fs.readFileSync("runtime/ops/fleet.log", "utf8").slice(-8000);
     if (dCash < -250000 && !/INVEST|REBUILD|SUPPLY|BUY/.test(recent)) console.log(`!! t${st.tick} CASH FELL $${Math.round(-dCash / 1000)}K in 10 s with no logged build`);
     if (st.sats < prev.sats) console.log(`!! t${st.tick} CRAFT COUNT ${prev.sats} -> ${st.sats}`);
     if (st.minHealth < 0.85 && prev.minHealth >= 0.85) console.log(`!! t${st.tick} MIN HEALTH ${st.minHealth}`);

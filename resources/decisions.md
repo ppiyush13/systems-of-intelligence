@@ -59,3 +59,15 @@ depot governor (orbit purchases, 2 fabricators, supply flights, storage cap 319 
 Measured after rebuild: revenue $9.3K -> $15.7K/tick with 6 new compute sats (27/28 clusters). NEV dipped $22.6M -> $20.3M (launch cost is sunk, sats appraise at ~0.88x kit cost).
 Beamers: price $299/MWh at 129 MWh supply (was $134 at 430). Unit ~$390K -> ~$449/tick -> payback ~870 ticks; 4,770 left, 2,570 to the demo. Each unit lowers price ~0.4%.
 Rule: batches of 3, 30 ticks apart, max 13 beamers, stop if price < $180, parts < 60 t or min health < 0.90. Cash floor $3M.
+
+## F8 — t5870 — Compute to the dish cap for real: +9 two-cluster sats in batches of 3
+Measured t5861: 13 c2 sats + cfs_1 = 27 clusters but only ~77 PFLOP delivered (sats are power-limited to ~5.6 PFLOP each); the dish cap is 125.
+Compute $187/PFLOP at 399 PFLOP world supply. +48 PFLOP = +$9.0K/tick gross, -$1.9K/tick price effect on our own output, -$2.6K/tick parts => ~+$4.5K/tick net.
+Cost 9 x ~$580K (kit $218K + launch ~$360K at today's inflated propellant) = $5.2M. Payback ~1,150 ticks net; 4,200 ticks left, ~2,000 to the demo.
+NEV will dip ~$3M while the batches fly. Gates: parts >= 60 t, min health >= 0.90, compute >= $140, 30 ticks between batches, ascent_v2, freeze t7650, cash floor $3M.
+
+## F9 — t6305 — Ground dish upgraded (+150 Mbps for $250K -> 300 Mbps): compute cap 125 -> 250 PFLOP; build toward it
+Measured: compute revenue was flat at ~$19.5K every tick = 125 PFLOP x $156 (no pass gaps), i.e. pinned by 150 Mbps / 1200. Receipt t6305: "installed +150 Mbps ground dish (300 Mbps total)".
+Plan: up to 22 more two-cluster sats (3 per batch, 20 ticks apart, same gates). ~$580K each. +125 PFLOP at ~$130-150 = +$16-19K/tick gross; price effect on our
+existing output ~-$3K/tick; parts ~+$3-5K/tick at today's debris. Net ~+$9-12K/tick; payback of $12.8M ~1,100-1,400 ticks; 3,780 left. Stops if compute < $140, parts < 60 t, min health < 0.90, or at t7650.
+Also beamer_sat_v5: repair duty reserve only below 0.90 health (v4 was holding beamers at 0.8 duty: ~$200/tick each instead of ~$250).

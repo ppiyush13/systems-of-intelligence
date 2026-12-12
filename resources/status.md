@@ -99,3 +99,56 @@
 - t5779 | NEV $23.39M | cash $19.37M | rev $19696/tick | min health 0.93 | craft 28 | parts 111 t, avionics 0.0 t | boosters 21
   - repairs 199/199 ok | compute $191/PFLOP, beam $246/MWh | flags: none
   - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5829 | NEV $23.91M | cash $19.64M | rev $19564/tick | min health 0.92 | craft 28 | parts 108 t, avionics 0.0 t | boosters 21
+  - repairs 166/166 ok | compute $194/PFLOP, beam $232/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+- t5860 orchestrator: 9 supply flights in 370 ticks cost ~$9K/tick. Daemon now buys parts asks <= $5.5K/t in orbit up to 170 t and only flies supply below 60 t (all-silicon cargo for the fabricators).
+
+- t5862 | NEV $24.55M | cash $20.27M | rev $19270/tick | min health 0.96 | craft 28 | parts 117 t, avionics 0.0 t | boosters 21
+  - repairs 4590/5506 ok | compute $191/PFLOP, beam $218/MWh | flags: none
+  - phase: Compute rebuilt to 27/28 clusters (dish cap). Beam price $299 (rival beamer fleets died): adding beamers in batches of 3 up to 13 while price >= $180, parts >= 60 t, min health >= 0.90. All launches on ascent_v2. Freeze t7650.
+
+- t5896 | NEV $24.95M | cash $20.69M | rev $18692/tick | min health 0.94 | craft 28 | parts 128 t, avionics 0.0 t | boosters 21
+  - repairs 4674/5590 ok | compute $195/PFLOP, beam $217/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t5946 | NEV $23.90M | cash $18.52M | rev $22230/tick | min health 0.94 | craft 34 | parts 171 t, avionics 0.8 t | boosters 21
+  - repairs 88/88 ok | compute $172/PFLOP, beam $215/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t5996 | NEV $23.37M | cash $17.80M | rev $25181/tick | min health 0.95 | craft 37 | parts 238 t, avionics 0.0 t | boosters 21
+  - repairs 71/71 ok | compute $169/PFLOP, beam $192/MWh | flags: NEV down 6.3% in ~100 ticks
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6046 | NEV $25.11M | cash $19.09M | rev $25641/tick | min health 0.93 | craft 37 | parts 213 t, avionics 0.0 t | boosters 21
+  - repairs 34/34 ok | compute $166/PFLOP, beam $188/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6096 | NEV $25.86M | cash $20.30M | rev $23886/tick | min health 0.93 | craft 37 | parts 212 t, avionics 0.0 t | boosters 21
+  - repairs 14/14 ok | compute $167/PFLOP, beam $182/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6146 | NEV $27.33M | cash $21.51M | rev $24015/tick | min health 0.93 | craft 37 | parts 198 t, avionics 0.0 t | boosters 21
+  - repairs 39/39 ok | compute $164/PFLOP, beam $178/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6196 | NEV $28.26M | cash $22.69M | rev $23348/tick | min health 0.92 | craft 37 | parts 172 t, avionics 0.0 t | boosters 21
+  - repairs 98/98 ok | compute $156/PFLOP, beam $161/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6246 | NEV $29.56M | cash $23.71M | rev $23315/tick | min health 0.93 | craft 37 | parts 155 t, avionics 0.0 t | boosters 21
+  - repairs 87/87 ok | compute $157/PFLOP, beam $155/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6296 | NEV $30.42M | cash $24.71M | rev $22336/tick | min health 0.93 | craft 37 | parts 153 t, avionics 0.0 t | boosters 21
+  - repairs 71/71 ok | compute $154/PFLOP, beam $159/MWh | flags: none
+  - phase: Fleet 28 craft, #2. Adding 9 compute sats (3 per batch, gated) to reach the 125 PFLOP dish cap; depot fed by orbit purchases first, supply flights below 60 t. Freeze t7650.
+
+- t6321 | NEV $31.35M | cash $25.03M | rev $22655/tick | min health 0.95 | craft 37 | parts 139 t, avionics 0.0 t | boosters 21
+  - repairs 5203/6119 ok | compute $146/PFLOP, beam $161/MWh | flags: none
+  - phase: #2. Dish upgraded to 300 Mbps (cap 250 PFLOP). Governor adding compute sats 3 per batch every 20 ticks toward 44 c2 sats, gated on parts/health/price. Read-only swarm (scout, observer, rivals, ops, strategist) running. Freeze t7650.
+
+- t6371 | NEV $30.51M | cash $23.20M | rev $25708/tick | min health 0.93 | craft 43 | parts 215 t, avionics 0.6 t | boosters 21
+  - repairs 3/3 ok | compute $135/PFLOP, beam $172/MWh | flags: none
+  - phase: #2. Dish upgraded to 300 Mbps (cap 250 PFLOP). Governor adding compute sats 3 per batch every 20 ticks toward 44 c2 sats, gated on parts/health/price. Read-only swarm (scout, observer, rivals, ops, strategist) running. Freeze t7650.

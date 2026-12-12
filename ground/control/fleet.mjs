@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 13, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
-  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v4", PREFIX: "beamer" };
+  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v5", PREFIX: "beamer" };
 const base = "https://space-race.durableintel.com";
 const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
 const db = new DatabaseSync("runtime/local/state.db", { readOnly: true });
@@ -42,9 +42,9 @@ async function reconcile(tick) {
   if (!j?.company) return;
   const acts = [];
   const progs = Object.values(j.company.site_autonomy_programs ?? {}).map((x) => x.name);
-  for (const [name, file] of [["depot_keeper_v1", "ground/flight/onboard/depot_keeper.py"], ["compute_sat_v5", "ground/flight/onboard/compute_sat_v5.py"], ["beamer_sat_v4", "ground/flight/onboard/beamer_sat_v4.py"]])
+  for (const [name, file] of [["depot_keeper_v1", "ground/flight/onboard/depot_keeper.py"], ["compute_sat_v5", "ground/flight/onboard/compute_sat_v5.py"], ["beamer_sat_v5", "ground/flight/onboard/beamer_sat_v5.py"]])
     if (!progs.includes(name)) acts.push({ kind: "upload_site_autonomy", name, source: fs.readFileSync(file, "utf8") });
-  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v4" : /^zg/.test(label) ? "zg_factory_v1" : /^relay/.test(label) ? "depot_keeper_v1" : /^fabt/.test(label) ? "compute_sat_v5" : "compute_sat_v5");
+  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v5" : /^zg/.test(label) ? "zg_factory_v1" : /^relay/.test(label) ? "depot_keeper_v1" : /^fabt/.test(label) ? "compute_sat_v5" : "compute_sat_v5");
   const idOf = (name) => Object.values(j.company.site_autonomy_programs ?? {}).filter((x) => x.name === name).map((x) => x.id);
   // Mission lock: showcase hardware (MEO stack, tankers, return capsule) is flown by the orchestrator, never auto-deployed or scrapped.
   const locked = (label) => /meo|^lifter_tk|cap|rtn|zgf/i.test(label ?? "");
@@ -113,23 +113,23 @@ async function logistics(tick, p, sats, minH) {
   const inv = st.inv ?? {}, parts = inv.structural_parts ?? 0, si = inv.silicon ?? 0, metals = inv.metals ?? 0;
   if (!st.spares || tick - st.spares.tick > 45) return;                       // only act on fresh inventory
   const stored = Object.values(inv).reduce((a, b) => a + b, 0), CAP = 319;   // hub storage cap learned from a t5252 receipt; cargo over the cap is lost
-  if ((parts < 90 || si < 10 || metals < 80) && stored < CAP - 70 && tick - lastBuy >= 10) {
+  if ((parts < 170 || si < 10 || metals < 80) && tick - lastBuy >= 8) {   // t5860: orbit asks ($4.7-5.5K/t) beat our supply flights (~$6.4K/t at today's launch cost)
     lastBuy = tick;
     let ob; try { ob = await (await fetch(base + "/v1/market/orderbook?node_id=leo_return")).json(); } catch { ob = null; }
     const acts = [];
     for (const o of ob?.orders ?? []) {
       if (o.side !== "sell" || o.company_id === "co-36918") continue;
-      const cap = { structural_parts: 6500, silicon: 5500, metals: 1600 }[o.commodity];
-      if (cap && o.limit_price <= cap && ((o.commodity === "structural_parts" && parts < 90) || (o.commodity === "silicon" && si < 10) || (o.commodity === "metals" && metals < 80)))
+      const cap = { structural_parts: parts < 70 ? 6500 : 5500, silicon: 5500, metals: 1300 }[o.commodity];
+      if (cap && o.limit_price <= cap && ((o.commodity === "structural_parts" && parts < 170) || (o.commodity === "silicon" && si < 10) || (o.commodity === "metals" && metals < 80)))
         acts.push({ kind: "post_market_order", node_id: "leo_return", commodity: o.commodity, side: "buy", limit_price: Math.ceil(o.limit_price * 1.01), quantity: Math.min(o.remaining_qty, 25), ttl_ticks: 5 });
     }
     acts.splice(2);
     if (acts.length) { log(`BUY in orbit: ${acts.map((a) => a.quantity + " t " + a.commodity + " <= $" + a.limit_price).join(", ")}`); await post(acts.slice(0, 6), `fleet-buy-${tick}`); }
   }
   const wx = p.home_weather?.clearance;
-  if ((parts < 70 || (si < 6 && parts < 110)) && stored < CAP - 60 && tick - lastSupply >= 25 && wx === "clear" && p.cash > CFG.FLOOR + 400_000 && !campaign) {
+  if (parts < 60 && tick - lastSupply >= 25 && wx === "clear" && p.cash > CFG.FLOOR + 400_000 && !campaign) {
     lastSupply = tick; st.supIdx = (st.supIdx ?? 20) + 1; save();
-    const L = `lifter_sup${st.supIdx}`, cargo = parts < 40 ? { structural_parts: 13.4 } : { silicon: 9.0, structural_parts: 4.4 };
+    const L = `lifter_sup${st.supIdx}`, cargo = parts < 35 ? { structural_parts: 13.4 } : { silicon: 13.4 };
     log(`SUPPLY flight ${L}: parts ${parts.toFixed(0)} t, silicon ${si.toFixed(1)} t -> cargo ${JSON.stringify(cargo)}`);
     const acts = [{ kind: "build_assembly", blueprint_id: "bp_starter_lifter_mk1", node_id: "earth_baikonur", label: L },
       { kind: "spot_trade", node_id: "earth", commodity: "lox", delta_tonnes: 414.1 }, { kind: "spot_trade", node_id: "earth", commodity: "lch4", delta_tonnes: 90.2 }, { kind: "spot_trade", node_id: "earth", commodity: "lh2", delta_tonnes: 15.75 },
@@ -140,9 +140,9 @@ async function logistics(tick, p, sats, minH) {
     await post(acts, `fleet-supply-${L}`); lastRecon = tick - 14;             // re-sync soon so the stage is scrapped and the cargo lands
   }
   const clusters = sats.filter((a) => a.node_id === "leo_return" && /^c2_/.test(a.label)).length * 2 + (sats.some((a) => a.label === "cfs_1") ? 1 : 0);
-  if (clusters + 6 <= 28 && parts >= 60 && minH >= 0.9 && tick - lastRebuild >= 30 && tick < CFG.FREEZE_TICK && wx === "clear" && p.cash - 1_500_000 >= CFG.FLOOR && !campaign) {
+  if (clusters + 6 <= 90 && (macro?.clearing_price_usd ?? 0) >= 140 && parts >= 60 && minH >= 0.9 && tick - lastRebuild >= 20 && tick < CFG.FREEZE_TICK && wx === "clear" && p.cash - 1_500_000 >= CFG.FLOOR && !campaign) {
     lastRebuild = tick; st.c2Idx = Math.max(st.c2Idx ?? 27, 27); const idx = st.c2Idx; st.c2Idx += 3; save();
-    log(`REBUILD compute batch c2_${idx}..${idx + 2}: clusters ${clusters}/28, parts ${parts.toFixed(0)} t, min health ${minH}, compute $${Math.round(macro?.clearing_price_usd ?? 0)}/PFLOP`);
+    log(`REBUILD compute batch c2_${idx}..${idx + 2}: clusters ${clusters}/90, parts ${parts.toFixed(0)} t, min health ${minH}, compute $${Math.round(macro?.clearing_price_usd ?? 0)}/PFLOP`);
     campaign = spawn("node", ["ground/ops/campaign.mjs", "compute_sat_2c", "compute_sat_v5", "c2", String(idx), "3"], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
     campaign.on("exit", (c) => { log(`campaign exit ${c}`); campaign = null; });
   }
