@@ -218,8 +218,9 @@ header{display:flex;gap:18px;align-items:baseline;padding:14px 18px;border-botto
 h1{font-size:15px;margin:0;letter-spacing:.08em;color:var(--accent)}
 .stat{color:var(--dim)}.stat b{color:var(--text)}
 main{padding:14px 18px;display:grid;gap:14px}
-.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-.col{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:90px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;height:min(56vh,540px);min-height:220px}
+.col{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.col::-webkit-scrollbar{width:8px}.col::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .col h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:0 0 6px}
 .task{border-left:2px solid var(--line);padding:3px 6px;margin:4px 0;background:#0e141c;border-radius:3px}
 .task b{color:var(--accent)}.task span{color:var(--dim)}
@@ -252,9 +253,11 @@ async function tick(){
     if(s.recorder?.ok){ rpackets.textContent = s.recorder.packets; rtick.textContent = s.recorder.last_tick; cash.textContent = money(s.recorder.cash); weather.textContent = s.recorder.weather ?? "–"; }
     else { rpackets.textContent = "offline"; }
     git.textContent = (s.git?.commit ?? "–") + (s.git?.dirty ? " (dirty)" : "");
+    const keep = [...board.querySelectorAll(".col")].map(c => c.scrollTop);
     board.innerHTML = ["todo","in-progress","in-review","blocked","done"].map(d =>
       '<div class="col"><h2>'+esc(d)+' ('+(s.board[d]?.length??0)+')</h2>'+
       (s.board[d]??[]).map(t => '<div class="task"><b>'+esc(t.id)+'</b> <span>'+esc(t.priority)+'</span><br>'+esc(t.title)+'</div>').join("")+'</div>').join("");
+    [...board.querySelectorAll(".col")].forEach((c,i) => { c.scrollTop = keep[i] ?? 0; });
     managers.innerHTML = (s.managers??[]).map(m => '<div class="manager">'+head("manager",m)+body(m)+
       m.orchestrators.map(o => '<div class="orch">'+head("orchestrator",o)+body(o)+
         o.workers.map(w => '<div class="worker">'+head("worker",w)+body(w)+'</div>').join("")+'</div>').join("")+

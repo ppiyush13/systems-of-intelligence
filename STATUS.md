@@ -80,7 +80,7 @@ loop posts actions.
 
 ## Dashboard
 
-- `factory/scripts/dashboard.sh` → http://127.0.0.1:8788
+- `factory/scripts/dashboard.sh` → http://127.0.0.1:13000
 - Read-only: board, match, recorder, and live agent sessions.
 
 ## Approvals

@@ -236,7 +236,7 @@ show `authMethod: api_key` and `Piyush's Individual Org`.
 Read-only local view of the factory:
 
 ```bash
-factory/scripts/dashboard.sh        # http://127.0.0.1:8788
+factory/scripts/dashboard.sh        # http://127.0.0.1:13000
 ```
 
 Shows board columns, match tick/paused state, recorder packets/cash/weather,

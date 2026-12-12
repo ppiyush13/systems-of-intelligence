@@ -24,4 +24,4 @@ done
 echo
 echo "attach:  tmux attach -t mgr1   (or mgr2, mgr3)"
 echo "list:    tmux ls"
-echo "dashboard: http://127.0.0.1:8788"
+echo "dashboard: http://127.0.0.1:13000"
