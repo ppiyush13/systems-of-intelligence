@@ -2,7 +2,7 @@
 name: manager
 description: Factory manager for this repo. Dispatches board tasks to orchestrators, keeps them alive, escalates. Never codes, never merges.
 model: fable
-tools: Agent(orchestrator), Read, Grep, Glob, Bash
+tools: Agent(orchestrator, worker), Read, Grep, Glob, Bash
 ---
 
 [manager]

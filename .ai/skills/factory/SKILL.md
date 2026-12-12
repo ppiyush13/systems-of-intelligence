@@ -181,3 +181,16 @@ workers never get `Agent`.
 
 Security: this is safe only because the repo runs on your machine with your
 accounts. Do not clone an untrusted repo and use bypass mode in it.
+
+### Claude Code allowlist quirk
+
+The main agent's `Agent(...)` allowlist filters the whole session's available
+subagent types, including what a child can spawn. `manager` must list both
+`orchestrator` and `worker`:
+
+```yaml
+tools: Agent(orchestrator, worker), Read, Grep, Glob, Bash
+```
+
+The manager prompt still says to spawn only orchestrators; listing `worker`
+just makes the type visible to the orchestrator's Agent tool.
