@@ -9,6 +9,11 @@ BOARD = os.path.join(ROOT, "board")
 DIRS = ["todo", "in-progress", "in-review", "blocked", "done"]
 
 
+def ensure():
+    for d in DIRS:
+        os.makedirs(os.path.join(BOARD, d), exist_ok=True)
+
+
 def files():
     for d in DIRS:
         p = os.path.join(BOARD, d)
@@ -169,6 +174,7 @@ def next_(_):
 
 
 if __name__ == "__main__":
+    ensure()
     cmds = {
         "new": new,
         "claim": claim,

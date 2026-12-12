@@ -1,0 +1,60 @@
+# Status
+
+Updated 2026-12-11. Read this first, then the `factory` skill, then `board.md`.
+
+## What works
+
+| Area | Where | State |
+|---|---|---|
+| Agent factory | `.ai/agents/`, `.ai/skills/factory/`, `factory/scripts/` | working; 3 levels, board, claims, merge lock |
+| Board | `board/`, generated `board.md` | seeded with 9 event tasks |
+| Ground segment | `ground/` | Node ESM; ingestor, astro, flight, control, strategy |
+| Mock server | `tools/mock-server/` | REST + WS, tickets, cursor, actions, `/v1/admin/state` |
+| Status surface | `ground/ingestor/status.js` | `/health`, `/status`, `/recent` |
+| Local recorder | `factory/scripts/local-run.sh` | tmux + caffeinate + 5-minute backups |
+| Cloud image | `.github/workflows/image.yml` → ACR | builds `linux/amd64` on push |
+| Container App | `spacerace-ground` | created, ingress 8080, scaled to 0 |
+| Tests | `tests/` | 25 passing |
+
+## Cloud
+
+- App: `https://spacerace-ground.livelymeadow-0ea59549.westus3.azurecontainerapps.io`
+- `/health`, `/status`, `/recent?kind=telemetry_pulse&limit=50`
+- Registry: `srihack7d3210.azurecr.io`, image `spacerace-ground:latest`
+- Environment: `spacerace-env`, resource group `hack-rg`, region `westus3`
+- Build: push to `main`; ACR Tasks are blocked on the trial.
+
+## Credentials
+
+- Azure IDs and resource notes: `.azure/local-context.md` (gitignored).
+- Initial team passwords: macOS Keychain, service `hackathon-azure`.
+- Match URL/token/passcode: **not issued yet** (10:30 drop).
+- Claude key and Durable token: **not issued yet**.
+- Never commit tokens; `.gitignore` covers `runtime/` and `.azure/`.
+
+## Local
+
+```bash
+SPACERACE_API_URL=... SPACERACE_API_TOKEN=... LIVE=1 factory/scripts/local-run.sh
+tmux attach -t spacerace
+factory/scripts/local-stop.sh
+```
+
+Local SQLite is authoritative. The cloud app is read-only. Only one control
+loop posts actions.
+
+## Hard rules
+
+- **D8**: no managed database; SQLite + `/recent`.
+- **D9**: local recorder authoritative, cloud read-only.
+- One orchestrator per task; new task = new orchestrator.
+- Merges only through `factory/scripts/merge.sh`.
+- No secrets in git or in chat.
+
+## Next
+
+1. Tomorrow: register company, set cloud env, scale to 1, verify `/status`.
+2. Control policy: fuel, launch, sell (T5).
+3. Porkchop planner (T3) and ascent alignment (T4).
+4. Claude strategy layer and Durable workflows (blocked on keys).
+5. Claude Code adapter and a factory dry-run.

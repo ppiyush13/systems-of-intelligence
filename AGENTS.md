@@ -1,7 +1,8 @@
 # Systems of Intelligence — Agent Instructions
 
-Load the `factory` skill before doing any work. It defines the roles, the board
-contract, and the short commands.
+Read `STATUS.md` first: it records what exists, where it lives, and what is next.
+Then load the `factory` skill before doing any work. It defines the roles, the
+board contract, and the short commands.
 
 - Board truth: `board/` (directories are status).
 - Generated view: `board.md` (never edit by hand).
