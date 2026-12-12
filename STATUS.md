@@ -58,6 +58,12 @@ loop posts actions.
 - Claude Code: manager/orchestrator `fable`, worker `haiku`.
 - Workers never run on Fable.
 
+## Claude Code accounts
+
+- Pro: `~/.claude` (plain `claude`).
+- Hackathon credits: `~/.claude-console` (`claude-console` alias; factory wrapper uses it).
+- Console org: Piyush's Individual Org, $500 promotional credit.
+
 ## Approvals
 
 - OpenCode: all actions allowed for this repo (`.opencode/opencode.json`).

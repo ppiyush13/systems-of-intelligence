@@ -213,3 +213,20 @@ factory/scripts/smoke.sh clean                          # removes S1, doc, workt
 `start` copies `factory/templates/smoke-task.md` into `board/todo/S1.md`.
 `clean` removes every S1 state, `docs/factory-smoke.md`, and any `w/S1*` or
 `task/S1` branch.
+
+### Claude Code accounts
+
+Two profiles are kept separate:
+
+- `~/.claude` — claude.ai Pro (plain `claude`).
+- `~/.claude-console` — Console API key with the hackathon credit
+  (`claude-console`, and `factory/scripts/claude-factory.sh`).
+
+The Console profile was created with:
+
+```bash
+CLAUDE_CONFIG_DIR=~/.claude-console claude auth login --console --email ppiyush13@gmail.com
+```
+
+Verify with `CLAUDE_CONFIG_DIR=~/.claude-console claude auth status`: it should
+show `authMethod: api_key` and `Piyush's Individual Org`.
