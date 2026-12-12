@@ -51,6 +51,38 @@ export function stateAtTime(aM, e, incRad, raanRad, argpRad, meanAnomaly0, tS, m
   return positionEci(aM, e, incRad, raanRad, argpRad, ecc);
 }
 
+// Perifocal (xp, yp) -> ECI rotation: R3(-raan) R1(-inc) R3(-argp).
+function perifocalToEci(xp, yp, raanRad, incRad, argpRad) {
+  const cO = Math.cos(raanRad);
+  const sO = Math.sin(raanRad);
+  const cI = Math.cos(incRad);
+  const sI = Math.sin(incRad);
+  const cW = Math.cos(argpRad);
+  const sW = Math.sin(argpRad);
+  return [
+    (cO * cW - sO * sW * cI) * xp + (-cO * sW - sO * cW * cI) * yp,
+    (sO * cW + cO * sW * cI) * xp + (-sO * sW + cO * cW * cI) * yp,
+    sW * sI * xp + cW * sI * yp,
+  ];
+}
+
+// Position and velocity in ECI. Same inputs as stateAtTime; r agrees with it.
+export function stateVectorAtTime(elements, tS, mu = MU_EARTH) {
+  const { aM, e = 0, incRad = 0, raanRad = 0, argpRad = 0, meanAnomaly0 = 0 } = elements;
+  const ecc = solveKepler(meanAnomaly0 + meanMotion(aM, mu) * tS, e);
+  const sqrtOneMinusE2 = Math.sqrt(1 - e * e);
+  const rMag = aM * (1 - e * Math.cos(ecc));
+  const xp = aM * (Math.cos(ecc) - e);
+  const yp = aM * sqrtOneMinusE2 * Math.sin(ecc);
+  const vScale = Math.sqrt(mu * aM) / rMag;
+  const vxp = -vScale * Math.sin(ecc);
+  const vyp = vScale * sqrtOneMinusE2 * Math.cos(ecc);
+  return {
+    r: perifocalToEci(xp, yp, raanRad, incRad, argpRad),
+    v: perifocalToEci(vxp, vyp, raanRad, incRad, argpRad),
+  };
+}
+
 export function hohmannTransfer(r1M, r2M, mu = MU_EARTH) {
   const a = 0.5 * (r1M + r2M);
   const tof = Math.PI * Math.sqrt(a ** 3 / mu);
