@@ -27,6 +27,15 @@ permissions:
     resource: "git merge*"
     effect: deny
   - action: shell
+    resource: "git commit*"
+    effect: deny
+  - action: shell
+    resource: "git cherry-pick*"
+    effect: deny
+  - action: shell
+    resource: "git rebase*"
+    effect: deny
+  - action: shell
     resource: "git push*"
     effect: deny
 ---
@@ -47,10 +56,11 @@ Protocol:
    command yourself.
    - Fail: resume the SAME worker session with comments.
    - Pass: merge to `main` via `factory/scripts/merge.sh <branch> "<acceptance>"`.
-     It blocks for the lock. If it exits 3 (busy), wait 10s and retry.
-     Never run `git merge` by hand and never commit in the repo root.
-6. When all subtasks are merged: move the task to `done/`, append a decision row
-   if a real fork was resolved, and stop.
+     It blocks for the lock and auto-commits your board/resource edits.
+     If it exits 3 (busy), wait 10s and retry. Never run `git merge`,
+     `git commit`, or `git cherry-pick` by hand.
+6. After the merge: `git worktree remove --force <worktree>` and delete the
+   worker branch. Then move the task to `done/`.
 
 Rules:
 

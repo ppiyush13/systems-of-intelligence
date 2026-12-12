@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Serialize merges to main. Usage: merge.sh <branch> ["acceptance command"]
-# Blocks (up to 180s) for the lock; the acceptance command runs on the merged
-# result and a failure aborts the merge. Never merge by hand if this fails.
+# - blocks up to 180s for the lock
+# - auto-commits pending board/resources/decisions edits (orchestrators write these)
+# - runs acceptance on the merged result and aborts on failure
+# Never merge by hand if this fails.
 set -euo pipefail
 
 branch=${1:?usage: merge.sh <branch> ["acceptance command"]}
@@ -22,13 +24,34 @@ done
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 cd "$ROOT"
+
+# Nothing may be staged when we start.
 if ! git diff --cached --quiet; then
-  echo "refusing merge: staged changes in the main worktree. Commit them first." >&2
+  echo "refusing merge: staged changes. Unstage or commit them first." >&2
   exit 4
 fi
-if ! git diff --quiet; then
-  echo "refusing merge: uncommitted changes in the main worktree. Commit them first." >&2
-  exit 4
+
+# Orchestrators update the board before merging. Absorb only those paths.
+changed=$(
+  { git diff --name-only; git ls-files --others --exclude-standard; } | sort -u
+)
+if [ -n "$changed" ]; then
+  bad=0
+  for p in $changed; do
+    case "$p" in
+      board/*|board.md|resources/*|decisions.md) ;;
+      *) bad=1 ;;
+    esac
+  done
+  if [ "$bad" -ne 0 ]; then
+    echo "refusing merge: uncommitted changes outside board/resources/decisions." >&2
+    printf '%s\n' "$changed" >&2
+    exit 4
+  fi
+  git add board board.md resources decisions.md 2>/dev/null || true
+  if ! git diff --cached --quiet; then
+    git commit -m "chore: board before merge" >/dev/null
+  fi
 fi
 
 current=$(git rev-parse --abbrev-ref HEAD)
@@ -53,4 +76,6 @@ if [ -n "$acceptance" ]; then
 fi
 
 git commit -m "merge $branch" >/dev/null
+git branch -d "$branch" >/dev/null 2>&1 || true
+git worktree prune >/dev/null 2>&1 || true
 echo "merged $branch into main"

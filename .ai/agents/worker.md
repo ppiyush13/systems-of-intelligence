@@ -11,6 +11,12 @@ permissions:
   - action: shell
     resource: "git merge*"
     effect: deny
+  - action: shell
+    resource: "git cherry-pick*"
+    effect: deny
+  - action: shell
+    resource: "git rebase*"
+    effect: deny
 ---
 
 [worker]
