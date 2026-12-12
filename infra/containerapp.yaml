@@ -15,8 +15,6 @@ properties:
         value: REPLACE
       - name: acr-password
         value: REPLACE
-      - name: database-url
-        value: REPLACE
     registries:
       - server: srihack7d3210.azurecr.io
         username: REPLACE
@@ -30,8 +28,6 @@ properties:
             value: REPLACE
           - name: SPACERACE_API_TOKEN
             secretRef: spacerace-token
-          - name: DATABASE_URL
-            secretRef: database-url
           - name: SPACERACE_DB
             value: /data/state.db
           - name: STATUS_PORT
