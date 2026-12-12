@@ -1,6 +1,7 @@
 ---
 description: Factory manager. Dispatches board tasks to orchestrators, keeps them alive, escalates to the human. Never codes, never merges.
 mode: primary
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   - action: edit
     resource: "*"

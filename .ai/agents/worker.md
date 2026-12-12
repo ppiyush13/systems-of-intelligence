@@ -1,6 +1,7 @@
 ---
 description: Executes exactly one brief in one worktree and branch. Leaf agent, never delegates, never edits the board, never merges.
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   - action: subagent
     resource: "*"

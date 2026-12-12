@@ -15,6 +15,7 @@ Updated 2026-12-11. Read this first, then the `factory` skill, then `board.md`.
 | Cloud image | `.github/workflows/image.yml` → ACR | builds `linux/amd64` on push |
 | Container App | `spacerace-ground` | created, ingress 8080, scaled to 0 |
 | Tests | `tests/` | 25 passing |
+| Claude Code agents | `.claude/agents/` | manager/orchestrator fable, worker haiku |
 
 ## Cloud
 
@@ -42,6 +43,12 @@ factory/scripts/local-stop.sh
 
 Local SQLite is authoritative. The cloud app is read-only. Only one control
 loop posts actions.
+
+## Model policy
+
+- OpenCode: all layers `opencode-go/deepseek-v4.1-flash`.
+- Claude Code: manager/orchestrator `fable`, worker `haiku`.
+- Workers never run on Fable.
 
 ## Hard rules
 

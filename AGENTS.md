@@ -12,6 +12,14 @@ board contract, and the short commands.
 Definition of done for any task: its `acceptance` command passes, the branch is
 merged to `main`, and the task file is in `board/done/`.
 
+## Model policy
+
+- **OpenCode:** manager, orchestrator, and worker all run
+  `opencode-go/deepseek-v4.1-flash` (set in `.ai/agents/`).
+- **Claude Code:** manager and orchestrator run `fable`; worker runs `haiku`
+  (set in `.claude/agents/`).
+- Workers never run on Fable.
+
 ## Efficiency rules
 
 - Read whole files in one read call instead of small offset/limit slices.

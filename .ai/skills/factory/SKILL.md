@@ -124,3 +124,31 @@ handoff. On the same disk, claims are atomic. Across machines, the claim is the
 push of the move; the loser rebases and takes another task.
 
 > Repo config sets `merge.ff=false`; every merge is a commit. Use `merge.sh` anyway.
+
+## 13. Model policy and Claude Code
+
+**OpenCode** (`.ai/agents/`): every layer runs
+`model: opencode-go/deepseek-v4.1-flash`.
+
+**Claude Code** (`.claude/agents/`): `manager` and `orchestrator` run `fable`,
+`worker` runs `haiku`. The worker has no `Agent` tool, so it is a leaf.
+
+Run the factory in Claude Code:
+
+```bash
+claude --agent manager "work T1,T2"
+```
+
+Limits live in `~/.claude/settings.json`:
+
+```json
+"env": {
+  "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "5",
+  "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1000",
+  "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "256"
+}
+```
+
+Nesting (5), session concurrency (1000), and workflow concurrency (256) are
+separate knobs. Raise workflow concurrency only for scripted workflows; it is
+not subagent nesting.

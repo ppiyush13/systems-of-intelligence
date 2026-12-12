@@ -1,6 +1,7 @@
 ---
 description: Owns exactly one board task for its lifetime. Splits it, spawns workers, reviews their branches, merges verified work. Never writes product code.
 mode: all
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   - action: edit
     resource: "*"
