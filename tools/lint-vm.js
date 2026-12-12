@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Heuristic linter for onboard Python-subset scripts. The sim's VM decides the
 // real grammar; this catches the common rejection causes before a paid HITL run.
+// `import math` is the only permitted import; every other import is an error.
 import { readFileSync } from "node:fs";
 
+const ALLOWED_IMPORT = /^\s*import\s+math\s*(#.*)?$/;
+
 const FORBIDDEN = [
-  [/^\s*import\s+/m, "Import"],
   [/^\s*from\s+\S+\s+import\s+/m, "ImportFrom"],
   [/^\s*try\s*:/m, "Try"],
   [/\blambda\b/, "Lambda"],
@@ -13,11 +15,19 @@ const FORBIDDEN = [
   [/^\s*async\s+def\s+/m, "AsyncFunctionDef"],
   [/^\s*global\s+/m, "Global"],
   [/^\s*nonlocal\s+/m, "Nonlocal"],
+  [/^\s*del\b/m, "Delete"],
+  [/^\s*assert\b/m, "Assert"],
   [/\byield\b/, "Yield"],
+  [/(?:\/\/|\*\*|%)=/, "AugAssign"],
 ];
+
+function hasBadImport(source) {
+  return source.split(/\r?\n/).some((line) => /^\s*import\b/.test(line) && !ALLOWED_IMPORT.test(line));
+}
 
 export function lint(source, func = "step") {
   const errors = [];
+  if (hasBadImport(source)) errors.push("forbidden construct: Import");
   for (const [pattern, name] of FORBIDDEN) {
     if (pattern.test(source)) errors.push(`forbidden construct: ${name}`);
   }
