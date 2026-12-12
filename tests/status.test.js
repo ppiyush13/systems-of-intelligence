@@ -30,6 +30,10 @@ test("status server reports packet counts", async () => {
     assert.equal(body.last_seq, 1);
     assert.equal(body.last_tick, 1);
     assert.equal(body.upstream, "mock");
+
+    const recent = await (await fetch(`${base}/recent?kind=telemetry_pulse&limit=5`)).json();
+    assert.equal(recent.count, 1);
+    assert.equal(recent.packets[0].tick, 1);
   } finally {
     await status.close();
     store.close();

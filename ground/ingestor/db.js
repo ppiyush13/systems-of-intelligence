@@ -74,6 +74,13 @@ export class Store {
     return row ? JSON.parse(row.payload) : null;
   }
 
+  recent(kind, limit = 50) {
+    const rows = this.db
+      .prepare("SELECT payload FROM packets WHERE kind = ? ORDER BY seq DESC LIMIT ?")
+      .all(kind, limit);
+    return rows.map((row) => JSON.parse(row.payload));
+  }
+
   close() {
     this.db.close();
   }

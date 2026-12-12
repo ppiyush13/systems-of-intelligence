@@ -80,6 +80,14 @@ export class PgStore {
     return result.rows[0]?.payload ?? null;
   }
 
+  async recent(kind, limit = 50) {
+    const result = await this.pool.query(
+      "SELECT payload FROM packets WHERE kind = $1 ORDER BY seq DESC LIMIT $2",
+      [kind, limit],
+    );
+    return result.rows.map((row) => row.payload);
+  }
+
   async close() {
     await this.pool.end();
   }

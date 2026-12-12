@@ -10,10 +10,13 @@ function json(res, code, body) {
 export function startStatusServer({ port = 8080, store, upstream, startedAt = Date.now() }) {
   const server = http.createServer(async (req, res) => {
     try {
-      if (req.url === "/health" || req.url === "/") {
+      const url = new URL(req.url ?? "/", "http://localhost");
+
+      if (url.pathname === "/health" || url.pathname === "/") {
         return json(res, 200, { ok: true });
       }
-      if (req.url === "/status") {
+
+      if (url.pathname === "/status") {
         const telemetry = await store.latest("telemetry_pulse");
         return json(res, 200, {
           ok: true,
@@ -27,6 +30,14 @@ export function startStatusServer({ port = 8080, store, upstream, startedAt = Da
           cash_usd: telemetry?.cash_usd ?? null,
         });
       }
+
+      if (url.pathname === "/recent") {
+        const kind = url.searchParams.get("kind") ?? "telemetry_pulse";
+        const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 50), 1), 500);
+        const packets = await store.recent(kind, limit);
+        return json(res, 200, { kind, count: packets.length, packets });
+      }
+
       return json(res, 404, { error: "not found" });
     } catch (err) {
       return json(res, 500, { ok: false, error: err.message });

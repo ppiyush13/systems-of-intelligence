@@ -170,3 +170,15 @@ to 1, and prints the URL. `factory/scripts/azure-stop.sh` scales to 0.
 
 Storage is still `EmptyDir`, so a restart loses SQLite history. Next step is an
 Azure Files mount if persistence is needed.
+
+## 11. Storage decision
+
+No managed DB. The event writes roughly 10-120 MB/day; SQLite handles it and
+Postgres is blocked by trial region restrictions (B1ms: `SkuNotAvailable` in
+westus3, `location restricted` in eastus). The app runs one replica, so one
+writer.
+
+- Local disk: `SPACERACE_DB=/data/state.db` (ephemeral; a restart loses history).
+- Query without a DB client: `GET /recent?kind=telemetry_pulse&limit=50`.
+- If persistence is ever needed, mount Azure Files and set SQLite
+  `journal_mode=DELETE` (WAL does not work on network filesystems).
