@@ -102,7 +102,7 @@ function applyAction(state, action) {
       state.inventory[action.commodity] = Math.max(0, have + delta);
     }
   }
-  if (action.kind === "launch") {
+  if (action.kind === "launch_transit") {
     const asm = state.assemblies.find((a) => a.assembly_id === action.assembly_id);
     if (asm) {
       asm.in_transit = true;
