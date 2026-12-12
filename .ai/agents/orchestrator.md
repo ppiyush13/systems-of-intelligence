@@ -23,6 +23,12 @@ permissions:
   - action: subagent
     resource: "explore"
     effect: allow
+  - action: shell
+    resource: "git merge*"
+    effect: deny
+  - action: shell
+    resource: "git push*"
+    effect: deny
 ---
 
 [orchestrator]
@@ -40,8 +46,9 @@ Protocol:
 5. Review every returned branch: read the diff, run the task's `acceptance`
    command yourself.
    - Fail: resume the SAME worker session with comments.
-   - Pass: merge into your integration branch, then to `main` via
-     `factory/scripts/merge.sh <branch> "<acceptance>"`.
+   - Pass: merge to `main` via `factory/scripts/merge.sh <branch> "<acceptance>"`.
+     It blocks for the lock. If it exits 3 (busy), wait 10s and retry.
+     Never run `git merge` by hand and never commit in the repo root.
 6. When all subtasks are merged: move the task to `done/`, append a decision row
    if a real fork was resolved, and stop.
 

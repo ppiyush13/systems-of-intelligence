@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Serialize merges to main. Usage: merge.sh <branch> ["acceptance command"]
-# The acceptance command runs on the merged result; a failure aborts the merge.
+# Blocks (up to 180s) for the lock; the acceptance command runs on the merged
+# result and a failure aborts the merge. Never merge by hand if this fails.
 set -euo pipefail
 
 branch=${1:?usage: merge.sh <branch> ["acceptance command"]}
@@ -9,13 +10,27 @@ ROOT=$(git rev-parse --show-toplevel)
 LOCK="$ROOT/runtime/locks/main.lock"
 mkdir -p "$(dirname "$LOCK")"
 
-if ! mkdir "$LOCK" 2>/dev/null; then
-  echo "merge lock busy: another orchestrator is merging" >&2
-  exit 3
-fi
+waited=0
+while ! mkdir "$LOCK" 2>/dev/null; do
+  sleep 2
+  waited=$((waited + 2))
+  if [ "$waited" -ge 180 ]; then
+    echo "merge lock busy after ${waited}s. Retry later. Do NOT merge by hand." >&2
+    exit 3
+  fi
+done
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 cd "$ROOT"
+if ! git diff --cached --quiet; then
+  echo "refusing merge: staged changes in the main worktree. Commit them first." >&2
+  exit 4
+fi
+if ! git diff --quiet; then
+  echo "refusing merge: uncommitted changes in the main worktree. Commit them first." >&2
+  exit 4
+fi
+
 current=$(git rev-parse --abbrev-ref HEAD)
 if [ "$current" != "main" ]; then
   git checkout main

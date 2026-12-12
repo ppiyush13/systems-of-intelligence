@@ -17,6 +17,15 @@ permissions:
   - action: subagent
     resource: "orchestrator"
     effect: allow
+  - action: shell
+    resource: "git commit*"
+    effect: deny
+  - action: shell
+    resource: "git merge*"
+    effect: deny
+  - action: shell
+    resource: "git push*"
+    effect: deny
 ---
 
 [manager]
