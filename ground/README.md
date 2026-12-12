@@ -35,8 +35,12 @@ node -e "import('./ground/ingestor/db.js').then(({Store})=>{const s=new Store('r
 # lint an onboard script
 npm run lint -- ground/flight/onboard/ascent.py step
 
-# control (dry run)
+# control (dry run, then live)
 npm run control -- --db runtime/state.db
+npm run control -- --db runtime/state.db --live --once
+
+# status endpoint (served by the ingestor)
+curl -s localhost:8080/status
 
 # tests
 npm test

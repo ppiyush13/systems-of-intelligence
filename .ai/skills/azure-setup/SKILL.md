@@ -157,3 +157,16 @@ az containerapp logs show -g hack-rg -n spacerace-ground --tail 30
 ```
 
 Scale back to 0 when done. Delete `hack-rg` after the event.
+
+### Live status surface
+
+The app now exposes HTTPS on port 8080:
+
+- `https://spacerace-ground.livelymeadow-0ea59549.westus3.azurecontainerapps.io/health`
+- `.../status` returns packets, telemetry count, last seq/tick, cash, upstream.
+
+`factory/scripts/azure-deploy.sh` sets the token secret, enables ingress, scales
+to 1, and prints the URL. `factory/scripts/azure-stop.sh` scales to 0.
+
+Storage is still `EmptyDir`, so a restart loses SQLite history. Next step is an
+Azure Files mount if persistence is needed.
