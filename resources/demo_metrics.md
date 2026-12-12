@@ -2,7 +2,7 @@
 Generated from `runtime/local/state.db` (every stream packet) at tick ~5020. Regenerate: see `resources/demo_metrics.md` header script in git history.
 
 ## Headline
-- **Launch:** 63 orbital launches achieved on our own ascent GNC; 2 launch failure (t4842, upper-stage overshoot; fixed in `ascent_v4`, re-qualified with dispersions, 6 flights since).
+- **Launch:** 63 orbital launches achieved on our own ascent GNC; 2 launch failures (t4359 and t4842, both upper-stage overshoot on ascent_v3; fixed in `ascent_v4`, re-qualified with dispersions, 6 flights since).
 - **Return safely (boosters):** 19 Stage-1 cores recovered on the drone ship since t4339 (leaderboard counter: 18). Reuse cut lifter build cost from $169K to ~$102-122K.
 - **Escape LEO:** t4821 Lambert departure leo_return -> meo_ring, dv 4,208 m/s, 37.8 t propellant staged in LEO by 4 tanker flights; arrived t4822, beamer deployed t4829 and beamed until t4963 (scrapped by the daemon at 15% health after meo_ring debris rose from 0.3 t to 30 t; no repair tender there).
 - **Return safely (payload):** t5018 REENTRY SUCCESS — our capsule left leo_return with 5.0 t of cargo and landed at Baikonur at 7.3 m/s, peak 4.7 g, 894 kW/m2. Capsule is back on the pad, reusable.

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 0, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
-  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v3", PREFIX: "beamer" };
+  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v4", PREFIX: "beamer" };
 const base = "https://space-race.durableintel.com";
 const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
 const db = new DatabaseSync("runtime/local/state.db", { readOnly: true });
@@ -37,14 +37,14 @@ async function refreshMacro(tick) {
 //    interrupted campaigns: missing autonomy programs/bindings, undeployed kits in orbit, idle spent stages, low spares.
 let lastRecon = 0;
 async function reconcile(tick) {
-  if (tick - lastRecon < 40 || campaign) return; lastRecon = tick;
+  if (tick - lastRecon < 20 || campaign) return; lastRecon = tick;
   let j; try { j = await (await fetch(base + "/v1/company/telemetry", { headers: { authorization: `Bearer ${tok}` } })).json(); } catch { return; }
   if (!j?.company) return;
   const acts = [];
   const progs = Object.values(j.company.site_autonomy_programs ?? {}).map((x) => x.name);
-  for (const [name, file] of [["depot_keeper_v1", "ground/flight/onboard/depot_keeper.py"], ["compute_sat_v4", "ground/flight/onboard/compute_sat_v4.py"], ["beamer_sat_v3", "ground/flight/onboard/beamer_sat_v3.py"]])
+  for (const [name, file] of [["depot_keeper_v1", "ground/flight/onboard/depot_keeper.py"], ["compute_sat_v5", "ground/flight/onboard/compute_sat_v5.py"], ["beamer_sat_v4", "ground/flight/onboard/beamer_sat_v4.py"]])
     if (!progs.includes(name)) acts.push({ kind: "upload_site_autonomy", name, source: fs.readFileSync(file, "utf8") });
-  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v3" : /^zg/.test(label) ? "zg_factory_v1" : /^relay/.test(label) ? "depot_keeper_v1" : "compute_sat_v4");
+  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v4" : /^zg/.test(label) ? "zg_factory_v1" : /^relay/.test(label) ? "depot_keeper_v1" : /^fabt/.test(label) ? "compute_sat_v5" : "compute_sat_v5");
   const idOf = (name) => Object.values(j.company.site_autonomy_programs ?? {}).filter((x) => x.name === name).map((x) => x.id);
   // Mission lock: showcase hardware (MEO stack, tankers, return capsule) is flown by the orchestrator, never auto-deployed or scrapped.
   const locked = (label) => /meo|^lifter_tk|cap|rtn|zgf/i.test(label ?? "");
@@ -62,7 +62,7 @@ async function reconcile(tick) {
   const inv = j.inventories?.leo_return ?? {};
   st.spares = { avionics: inv.avionics ?? 0, parts: inv.structural_parts ?? 0, tick };
   st.inv = inv; st.nev = j.score?.net_economic_value; st.boosters = j.score?.booster_recovered_count; st.nevHist = [...(st.nevHist ?? []), [tick, Math.round(st.nev)]].slice(-40);
-  if ((inv.avionics ?? 0) < 0.8) log(`ALERT low avionics spares at leo_return: ${(inv.avionics ?? 0).toFixed(2)} t`);
+  if ((inv.structural_parts ?? 0) < 50) log(`ALERT PARTS BELOW 50 t FLOOR at leo_return: ${(inv.structural_parts ?? 0).toFixed(1)} t`);
   save();
   if (acts.length) { log(`RECONCILE ${acts.length} actions: ${acts.map((a) => a.kind).join(",")}`); await post(acts.slice(0, 60), `fleet-recon-${tick}`); }
   else log(`RECONCILE ok: nev ${Math.round(j.score?.net_economic_value)} spares av ${(inv.avionics ?? 0).toFixed(2)} parts ${(inv.structural_parts ?? 0).toFixed(0)}`);
@@ -117,7 +117,9 @@ async function step() {
   const sats = asms.filter((a) => a.node_id !== "earth_baikonur" && !/^lifter/.test(a.label));
   const minH = sats.filter((a) => a.node_id === "leo_return").reduce((m, a) => Math.min(m, a.health), 1);
   // 1. repair
-  for (const a of sats) {
+  for (const a of [...sats].sort((x, y) => x.health - y.health)) {
+    // Human order t5064: a craft that cannot be saved is scrapped into the depot before it becomes a wreck and shatters.
+    if (a.node_id === "leo_return" && a.health <= 0.06 && !st.alerts.includes("scrap-" + a.assembly_id)) { st.alerts.push("scrap-" + a.assembly_id); save(); log(`SCRAP wreck ${a.label} health ${a.health}`); await post([{ kind: "scrap_assembly", assembly_id: a.assembly_id }], `fleet-scrap-${a.assembly_id}`); continue; }
     // Off-hub craft (MEO) have no fabricator: no repair; scrap before they become a wreck (debris rule).
     if (a.node_id !== "leo_return") { if (a.health < 0.15 && !a.in_transit && !st.alerts.includes("scrap-" + a.assembly_id)) { st.alerts.push("scrap-" + a.assembly_id); save(); log(`SCRAP dying off-hub craft ${a.label} health ${a.health}`); await post([{ kind: "scrap_assembly", assembly_id: a.assembly_id }], `fleet-scrap-${a.assembly_id}`); } continue; }
     if (a.health < CFG.REPAIR_BELOW && a.battery_kwh >= 16 && tick - (st.lastRepair[a.assembly_id] ?? 0) >= 2) { // repair needs ~15 kWh on the target's battery

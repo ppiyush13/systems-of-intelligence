@@ -19,3 +19,22 @@
 - t4988 | NEV $27.24M | cash $20.19M | rev $15955/tick | min health 0.92 | craft 48 | parts 177 t, avionics 0.0 t | boosters 15
   - repairs 268/268 ok | compute $83/PFLOP, beam $160/MWh | flags: none
   - phase: FLEET FIRST: our failed capsule launch (t4842, ascent overshoot) added 39.5 t debris at leo_return -> erosion ~0.75%/tick. 3 resupply flights (parts+silicon+avionics) launched t4880; showcase paused. MEO beamer (arrived t4822) is eroding without repair: meo_ring debris rose to 29.8 t.
+
+- t5038 | NEV $27.22M | cash $20.33M | rev $21706/tick | min health 0.77 | craft 48 | parts 77 t, avionics 0.0 t | boosters 18
+  - repairs 413/519 ok | compute $144/PFLOP, beam $202/MWh | flags: HEALTH 0.77 < 0.90: showcase and spending paused
+  - phase: Phases 1-3 done: RTLS (t4339), MEO (t4822), reentry (t5018, 5 t landed at 7.3 m/s). Now: fleet ops + parts fabrication; watching scout/observer for deals. Phase 4 lunar not planned (6+ launches, unscanned deposits).
+
+- t5088 | NEV $25.92M | cash $19.61M | rev $11348/tick | min health 0 | craft 49 | parts 1 t, avionics 0.0 t | boosters 18
+  - repairs 98/666 ok | compute $180/PFLOP, beam $223/MWh | flags: REPAIR-FAIL 85%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 65.38t) + 0.18t avionics (have 0.02t); HEALTH 0 < 0.90: showcase and spending paused
+  - phase: Phases 1-3 done: RTLS (t4339), MEO (t4822), reentry (t5018, 5 t landed at 7.3 m/s). Now: fleet ops + parts fabrication; watching scout/observer for deals. Phase 4 lunar not planned (6+ launches, unscanned deposits).
+
+- t5064-5110 EMERGENCY LOG
+  - t5072 emergency resupply: 3 parts flights + fabricator tender; lifter_sup6 RUD (ascent_v4 overshoot, 3rd of this kind, +39.5 t debris). sup7/8/9 arrived.
+  - t5078-5091 thermal runaways (beamer_5/19/20 and others at 397.9 K), c2_18 shattered. Parts had hit 0.4 t at t5042; 90 of 99 repairs failed.
+  - t5083 daemon scrapped sup7/8/9 (+34 t parts from stages, +26.8 t cargo), deployed fabt_1. Parts 68 t at t5090.
+  - t5108 orchestrator: uploaded compute_sat_v5 / beamer_sat_v4 (cool-down latch: off above 340 K until under 328 K; duty capped by health), bound to all live craft; scrapped 34 wrecks (health <= 6%) into the depot before they could shatter.
+  - t5110 alive: cfs_1, c2_1, c2_2, c2_8, c2_11, c2_19, c2_24, c2_25, beamer_7, beamer_15, beamer_18, relay_1, fabt_1 (all >= 0.92). Cash $19.95M. Launches paused.
+
+- t5131 | NEV $22.33M | cash $20.10M | rev $11381/tick | min health 0.91 | craft 13 | parts 48 t, avionics 0.0 t | boosters 21
+  - repairs 2108/3024 ok | compute $183/PFLOP, beam $229/MWh | flags: REPAIR-FAIL 30%: off-Earth robotic repair at 'leo_return' requires 1.04t structural_parts (have 70.34t) + 0.18t avionics (have 0.02t); NEV down 13.8% in ~100 ticks
+  - phase: EMERGENCY RECOVERY: fleet collapsed t5040-5095 (debris 93 t after our 3 failed ascents -> parts ran out -> thermal runaway). 34 wrecks scrapped, 13 craft alive and repaired, v5 cool-down latch bound, 2 fabricators making parts. ALL launches and showcase paused; no RTLS ascents until the overshoot is root-caused.
