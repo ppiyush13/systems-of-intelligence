@@ -29,6 +29,8 @@ const body = {
 };
 const seed = getArg("--seed", null);
 if (seed !== null) body.dispersion_seed = Number(seed);
+const payload = getArg("--payload", null);
+if (payload !== null) body.payload_mass_t = Number(payload);
 
 console.log(`HITL ascent: ${body.blueprint_id} @ ${body.spaceport_id}, azimuth ${body.launch_azimuth_deg}`);
 if (!yes) {
@@ -51,8 +53,12 @@ try {
 console.log(`HTTP ${res.status}`);
 console.log(text.slice(0, 4000));
 
-if (res.ok) {
+let parsed = null;
+try { parsed = JSON.parse(text); } catch { /* ignore */ }
+if (res.ok && parsed && parsed.outcome === "success") {
   fs.mkdirSync("runtime", { recursive: true });
-  fs.writeFileSync("runtime/hitl-pass.json", JSON.stringify({ at: Date.now(), seed, azimuth: body.launch_azimuth_deg }));
+  fs.writeFileSync("runtime/hitl-pass.json", JSON.stringify({ at: Date.now(), seed, azimuth: body.launch_azimuth_deg, payload: body.payload_mass_t ?? 0 }));
+} else {
+  try { fs.unlinkSync("runtime/hitl-pass.json"); } catch { /* ignore */ }
 }
 process.exit(res.ok ? 0 : 1);
