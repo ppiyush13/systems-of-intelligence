@@ -1,0 +1,19 @@
+{
+  "name": "systems-of-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/",
+    "mock": "node tools/mock-server/main.js",
+    "ingest": "node ground/ingestor/main.js",
+    "control": "node ground/control/main.js",
+    "lint": "node tools/lint-vm.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

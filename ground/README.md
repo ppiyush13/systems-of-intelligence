@@ -1,4 +1,4 @@
-# Ground segment (scaffolding)
+# Ground segment (Node.js scaffolding)
 
 The five pieces from the event brief, with a local mock server so the plumbing
 can be tested before the match server exists.
@@ -6,38 +6,40 @@ can be tested before the match server exists.
 ```
 ground/ingestor/   WebSocket -> SQLite (the tape recorder)
 ground/astro/      Kepler propagation, launch azimuth, Hohmann transfer
-ground/flight/     local RK4 twin + Python-subset ascent controller
-ground/control/    1 Hz decision loop (dry-run by default)
+ground/flight/     local RK4 twin + onboard Python-subset script
+ground/control/    1 Hz decision loop (dry-run)
 ground/strategy/   slow agent layer (placeholder)
-tools/mock_server/ fake Space Race API for offline development
-tools/lint_vm.py   reject onboard scripts the VM will not accept
+tools/mock-server/ fake Space Race API for offline development
+tools/lint-vm.js   heuristic check for onboard scripts
+tests/             node:test suite
 ```
+
+Node 22+ is required. The only runtime dependency is `ws`; SQLite uses the
+built-in `node:sqlite`.
 
 ## Run
 
 ```bash
-uv sync
+npm install
 
 # terminal 1
-uv run python -m tools.mock_server --port 8787
+npm run mock -- --port 8787
 
 # terminal 2
-uv run python -m ground.ingestor --url http://127.0.0.1:8787 --token sr-mock \
+npm run ingest -- --url http://127.0.0.1:8787 --token sr-mock \
   --db runtime/state.db --max-ticks 5
 
 # inspect
-uv run python - <<'PY'
-from ground.ingestor.db import Store
-s = Store("runtime/state.db")
-print("packets:", s.count(), "telemetry:", s.count("telemetry_pulse"))
-print(s.latest("telemetry_pulse"))
-PY
+node -e "import('./ground/ingestor/db.js').then(({Store})=>{const s=new Store('runtime/state.db');console.log('packets',s.count(),'telemetry',s.count('telemetry_pulse'));console.log(s.latest('telemetry_pulse'))})"
 
 # lint an onboard script
-uv run python tools/lint_vm.py ground/flight/ascent.py step
+npm run lint -- ground/flight/onboard/ascent.py step
+
+# control (dry run)
+npm run control -- --db runtime/state.db
 
 # tests
-uv run pytest -q
+npm test
 ```
 
 ## What is real and what is a stub
@@ -48,7 +50,10 @@ uv run pytest -q
 | Ingestor: reconnect, cursor, idempotent SQLite | working |
 | Kepler propagation, azimuth, Hohmann | working |
 | RK4 vertical twin | working (1D, not the server's polar model) |
-| Ascent controller | prototype, lints clean |
-| Lambert / porkchop | not implemented; add behind `astro/kepler.py` |
-| Control loop | dry-run only; wire `POST /v1/company/actions` for live |
+| Onboard ascent controller | prototype, lints clean |
+| Lambert / porkchop | not implemented; add behind `astro/kepler.js` |
+| Control loop | dry-run only; wire posting for live |
 | Strategy layer | placeholder |
+
+`ground/flight/onboard/ascent.py` stays Python on purpose: the sim's onboard VM
+only accepts that Python subset. Everything that runs on your side is Node.

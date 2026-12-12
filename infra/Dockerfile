@@ -1,11 +1,11 @@
-FROM python:3.13-slim
+FROM node:26-slim
 
 WORKDIR /app
-COPY pyproject.toml ./
-RUN pip install --no-cache-dir aiohttp websockets
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY ground ./ground
 COPY tools ./tools
 
 ENV SPACERACE_DB=/data/state.db
 VOLUME ["/data"]
-CMD ["python", "-m", "ground.ingestor"]
+CMD ["node", "ground/ingestor/main.js"]
