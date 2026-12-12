@@ -26,8 +26,8 @@ export function startStatusServer({ port = 8080, store, upstream, startedAt = Da
           packets: await store.count(),
           telemetry: await store.count("telemetry_pulse"),
           last_seq: await store.lastSeq(),
-          last_tick: telemetry?.tick ?? null,
-          cash_usd: telemetry?.cash_usd ?? null,
+          last_tick: telemetry?.tick ?? telemetry?.data?.tick ?? null,
+          cash_usd: telemetry?.cash_usd ?? telemetry?.data?.cash_usd ?? telemetry?.data?.cash ?? null,
         });
       }
 
