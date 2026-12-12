@@ -200,17 +200,19 @@ test("sell: surplus above keep_t sells at the telemetry price, respecting floors
 
 test("cooldown: a repeat fuel decision within cooldown_ticks is suppressed, then allowed", () => {
   const memory = {};
+  // fuel_t stays 0 in this test, so lift the unconfirmed-order guard to isolate cooldown.
+  const cfg = mergeConfig({ fuel: { max_unconfirmed_orders: 100 } });
   const first = clearEmpty();
   first.tick = 100;
-  assert.equal(decide(first, DEFAULT_CONFIG, memory).length, 2);
+  assert.equal(decide(first, cfg, memory).length, 2);
 
   const soon = clearEmpty();
   soon.tick = 101;
-  assert.deepEqual(decide(soon, DEFAULT_CONFIG, memory), []);
+  assert.deepEqual(decide(soon, cfg, memory), []);
 
   const later = clearEmpty();
   later.tick = 105;
-  assert.equal(decide(later, DEFAULT_CONFIG, memory).length, 2);
+  assert.equal(decide(later, cfg, memory).length, 2);
 });
 
 test("config override shapes the launch action and does not mutate DEFAULT_CONFIG", () => {
@@ -287,4 +289,65 @@ test("loop does not repost on the same tick", async (t) => {
 
   const admin = await (await fetch(`${base}/v1/admin/state`)).json();
   assert.equal(admin.actions.length, 2);
+});
+
+test("unconfirmed guard: fuel_t never rises, so buying stops after one order", () => {
+  const memory = {};
+  const at = (tick) => {
+    const p = clearEmpty();
+    p.tick = tick;
+    return p;
+  };
+  assert.equal(decide(at(100), DEFAULT_CONFIG, memory).length, 2);
+  assert.deepEqual(decide(at(105), DEFAULT_CONFIG, memory), []);
+  assert.deepEqual(decide(at(150), DEFAULT_CONFIG, memory), []);
+});
+
+test("unconfirmed guard: a rise in fuel_t confirms the order and buying resumes", () => {
+  const memory = {};
+  const first = clearEmpty();
+  first.tick = 100;
+  assert.deepEqual(decide(first, DEFAULT_CONFIG, memory), [
+    { kind: "spot_trade", commodity: "lox", delta_tonnes: 78 },
+    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 22 },
+  ]);
+
+  const arrived = clearEmpty();
+  arrived.tick = 105;
+  arrived.data.assemblies[0].fuel_t = 60;
+  assert.deepEqual(decide(arrived, DEFAULT_CONFIG, memory), [
+    { kind: "spot_trade", commodity: "lox", delta_tonnes: 31.2 },
+    { kind: "spot_trade", commodity: "lch4", delta_tonnes: 8.8 },
+  ]);
+
+  const stalled = clearEmpty();
+  stalled.tick = 110;
+  stalled.data.assemblies[0].fuel_t = 60;
+  assert.deepEqual(decide(stalled, DEFAULT_CONFIG, memory), []);
+});
+
+test("unconfirmed guard works when the packet has no tick", () => {
+  const memory = {};
+  const noTick = () => {
+    const p = clearEmpty();
+    delete p.tick;
+    delete p.data.tick;
+    return p;
+  };
+  assert.equal(normalize(noTick()).tick, null);
+  assert.equal(decide(noTick(), DEFAULT_CONFIG, memory).length, 2);
+  assert.deepEqual(decide(noTick(), DEFAULT_CONFIG, memory), []);
+});
+
+test("unconfirmed guard honours max_unconfirmed_orders: 2 allows a second order", () => {
+  const memory = {};
+  const cfg = mergeConfig({ fuel: { max_unconfirmed_orders: 2 } });
+  const at = (tick) => {
+    const p = clearEmpty();
+    p.tick = tick;
+    return p;
+  };
+  assert.equal(decide(at(100), cfg, memory).length, 2);
+  assert.equal(decide(at(105), cfg, memory).length, 2);
+  assert.deepEqual(decide(at(110), cfg, memory), []);
 });

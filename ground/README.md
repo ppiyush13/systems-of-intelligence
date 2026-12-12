@@ -81,7 +81,10 @@ Config sections (defaults in `DEFAULT_CONFIG`; a file overrides one level per se
 - `cash.reserve_usd` (500000): cash kept back; fuel spends only above it.
 - `prices`: fallback USD per tonne when telemetry has no `prices`.
 - `cooldown_ticks` (5): minimum ticks between repeats of the same action key.
-- `fuel`: `enabled`, `target_t` (100), `mix` (lox 0.78, lch4 0.22), `min_buy_t`, `min_health`.
+- `fuel`: `enabled`, `target_t` (100), `mix` (lox 0.78, lch4 0.22), `min_buy_t`, `min_health`,
+  `max_unconfirmed_orders` (1). The last one stops re-buying for an assembly whose `fuel_t` has
+  not risen since its last order, so an order that never arrives cannot drain cash; use a large
+  number such as `1000000000` to restore the old behaviour (JSON cannot express `Infinity`).
 - `launch`: `enabled`, `kind` ("launch"), `min_fuel_t`, `allowed_clearance` (["clear"]),
   `min_health`, `min_battery_kwh`, `lat_deg`, `min_azimuth_deg`, `max_azimuth_deg`,
   `target_inclination_deg`, `azimuth_deg` (null = computed), `extra` ({}).

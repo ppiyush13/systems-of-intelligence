@@ -6,7 +6,14 @@ export const DEFAULT_CONFIG = {
   cash: { reserve_usd: 500000 },
   prices: { lox: 200, lch4: 800, lh2: 5000, rp1: 700, xenon: 120000 }, // fallback when telemetry has none
   cooldown_ticks: 5,
-  fuel: { enabled: true, target_t: 100, mix: { lox: 0.78, lch4: 0.22 }, min_buy_t: 1, min_health: 0.8 },
+  fuel: {
+    enabled: true,
+    target_t: 100,
+    mix: { lox: 0.78, lch4: 0.22 },
+    min_buy_t: 1,
+    min_health: 0.8,
+    max_unconfirmed_orders: 1, // orders allowed while fuel_t has not risen since the last one
+  },
   launch: {
     enabled: true,
     kind: "launch",
@@ -84,6 +91,7 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
 
   const cfg = mergeConfig(config);
   memory.last ??= {};
+  memory.fuel_orders ??= {}; // assembly_id -> { fuel_t, count } at the last unconfirmed order
   const { tick, cash, prices } = n;
   const actions = [];
 
@@ -124,7 +132,15 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
     for (const a of n.assemblies) {
       if (!ready(a) || !(Number(a.health) >= cfg.fuel.min_health)) continue;
       const fuelT = Number(a.fuel_t ?? 0);
+      // Telemetry rose since the last order: that order arrived, forget it.
+      let rec = memory.fuel_orders[a.assembly_id];
+      if (rec && fuelT > rec.fuel_t) {
+        delete memory.fuel_orders[a.assembly_id];
+        rec = undefined;
+      }
       if (!(fuelT < cfg.fuel.target_t)) continue;
+      // Orders that never raised fuel_t: stop buying after max_unconfirmed_orders.
+      if (rec && rec.count >= cfg.fuel.max_unconfirmed_orders) continue;
       const key = `fuel:${a.assembly_id}`;
       if (coolingDown(key)) continue;
       const need = cfg.fuel.target_t - fuelT;
@@ -135,6 +151,7 @@ export function decide(packet, config = DEFAULT_CONFIG, memory = {}) {
       }
       budget -= buy * unit;
       stamp(key);
+      memory.fuel_orders[a.assembly_id] = { fuel_t: fuelT, count: (rec?.count ?? 0) + 1 };
     }
   }
 
