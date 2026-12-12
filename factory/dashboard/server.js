@@ -14,10 +14,6 @@ const STATUS_URL = process.env.RECORDER_STATUS_URL ?? "http://127.0.0.1:8081";
 const MATCH_URL = process.env.MATCH_URL ?? "https://space-race.durableintel.com";
 const DIRS = ["todo", "in-progress", "in-review", "blocked", "done"];
 
-function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
-
 function frontmatter(text) {
   const meta = {};
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
@@ -82,13 +78,13 @@ function lastAssistant(text) {
   return out;
 }
 
-function statusOf(text) {
+function statusOf(text, fallback = "idle") {
   const status = text.match(/STATUS:\s*([^\n]+)/i);
   const next = text.match(/NEXT:\s*([^\n]+)/i);
   return {
-    status: status ? status[1].trim() : "",
+    status: status ? status[1].trim() : fallback,
     next: next ? next[1].trim() : "",
-    snippet: text.replace(/\s+/g, " ").slice(0, 240),
+    snippet: text.replace(/\s+/g, " ").slice(0, 220),
   };
 }
 
@@ -96,54 +92,78 @@ function projectDir() {
   return path.join(CONFIG_DIR, "projects", ROOT.replace(/\//g, "-"));
 }
 
-function readSessions() {
+function readManagers() {
   const dir = projectDir();
-  if (!fs.existsSync(dir)) return [];
-  const sessions = [];
+  if (!fs.existsSync(dir)) return { managers: [], counts: { managers: 0, orchestrators: 0, workers: 0 } };
 
+  const managers = [];
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"))) {
+    const id = file.replace(/\.jsonl$/, "");
     const full = path.join(dir, file);
-    const stat = fs.statSync(full);
     const last = lastAssistant(tail(full));
-    sessions.push({
-      id: file.replace(/\.jsonl$/, ""),
+    const manager = {
+      id,
       role: "manager",
       description: "factory manager",
       model: last.model,
       ...statusOf(last.text),
-      mtime: stat.mtimeMs,
-    });
-  }
+      mtime: fs.statSync(full).mtimeMs,
+      orchestrators: [],
+      workers: [],
+    };
 
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const sub = path.join(dir, entry.name, "subagents");
-    if (!fs.existsSync(sub)) continue;
-    for (const file of fs.readdirSync(sub).filter((f) => f.endsWith(".jsonl"))) {
-      const full = path.join(sub, file);
-      const metaFile = full.replace(/\.jsonl$/, ".meta.json");
-      let meta = {};
-      if (fs.existsSync(metaFile)) {
-        try {
-          meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
-        } catch {
-          meta = {};
+    const sub = path.join(dir, id, "subagents");
+    if (fs.existsSync(sub)) {
+      const agents = [];
+      for (const sf of fs.readdirSync(sub).filter((f) => f.endsWith(".jsonl"))) {
+        const sfull = path.join(sub, sf);
+        let meta = {};
+        const metaFile = sfull.replace(/\.jsonl$/, ".meta.json");
+        if (fs.existsSync(metaFile)) {
+          try {
+            meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
+          } catch {
+            meta = {};
+          }
         }
+        const l = lastAssistant(tail(sfull));
+        agents.push({
+          id: sf.replace(/^agent-/, "").replace(/\.jsonl$/, ""),
+          role: meta.agentType ?? "subagent",
+          description: meta.description ?? "",
+          model: meta.model ?? l.model,
+          parentAgentId: meta.parentAgentId ?? null,
+          spawnDepth: meta.spawnDepth ?? null,
+          finished: Boolean(meta.finished),
+          ...statusOf(l.text, meta.finished ? "done" : "working"),
+          mtime: fs.statSync(sfull).mtimeMs,
+        });
       }
-      const stat = fs.statSync(full);
-      const last = lastAssistant(tail(full));
-      sessions.push({
-        id: file.replace(/\.jsonl$/, ""),
-        role: meta.agentType ?? "subagent",
-        description: meta.description ?? "",
-        model: meta.model ?? last.model,
-        ...statusOf(last.text),
-        mtime: stat.mtimeMs,
-      });
+      const orchestrators = agents.filter((a) => a.role === "orchestrator");
+      const workers = agents.filter((a) => a.role !== "orchestrator");
+      for (const orch of orchestrators) {
+        orch.workers = workers.filter((w) => w.parentAgentId === orch.id);
+      }
+      manager.orchestrators = orchestrators;
+      manager.workers = workers.filter((w) => !orchestrators.some((o) => o.id === w.parentAgentId));
     }
+    managers.push(manager);
   }
 
-  return sessions.sort((a, b) => b.mtime - a.mtime).slice(0, 14);
+  const active = managers
+    .filter((m) => m.orchestrators.length || m.workers.length)
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, 3);
+
+  const counts = {
+    managers: active.length,
+    orchestrators: active.reduce((n, m) => n + m.orchestrators.length, 0),
+    workers: active.reduce(
+      (n, m) => n + m.orchestrators.reduce((k, o) => k + o.workers.length, 0) + m.workers.length,
+      0,
+    ),
+  };
+  return { managers: active, counts };
 }
 
 async function getJson(url, ms = 1500) {
@@ -171,8 +191,7 @@ async function readRecorder() {
 
 async function readMatch() {
   try {
-    const health = await getJson(`${MATCH_URL}/v1/health`);
-    return { ok: true, ...health };
+    return { ok: true, ...(await getJson(`${MATCH_URL}/v1/health`)) };
   } catch (err) {
     return { ok: false, error: err.message };
   }
@@ -204,23 +223,31 @@ main{padding:14px 18px;display:grid;gap:14px}
 .col h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:0 0 6px}
 .task{border-left:2px solid var(--line);padding:3px 6px;margin:4px 0;background:#0e141c;border-radius:3px}
 .task b{color:var(--accent)}.task span{color:var(--dim)}
-.sessions{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
-.session{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px}
-.session h3{margin:0 0 4px;font-size:12px}.session .meta{color:var(--dim);font-size:11px;margin-bottom:5px}
+.manager{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:3px}
+.head b{color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.meta{color:var(--dim);font-size:11px;margin-bottom:5px}
+.orch{margin:8px 0 0 14px;padding-left:10px;border-left:1px solid var(--line)}
+.worker{margin:6px 0 0 14px;padding-left:10px;border-left:1px dashed var(--line)}
+.worker.orphan{margin-left:14px}
 .pill{display:inline-block;padding:0 6px;border-radius:10px;font-size:10px;border:1px solid var(--line);margin-right:4px}
-.working{color:var(--ok)}.idle{color:var(--dim)}.blocked,.needs-human{color:var(--bad)}
-.snippet{color:#b9c9d9;font-size:11px;max-height:64px;overflow:hidden}
+.working{color:var(--ok)}.idle,.done{color:var(--dim)}.blocked,.needs-human{color:var(--bad)}
+.snippet{color:#b9c9d9;font-size:11px;max-height:42px;overflow:hidden}
 footer{color:var(--dim);padding:0 18px 18px;font-size:11px}
 </style></head><body>
-<header><h1>ORBITAL FOUNDRY · FACTORY</h1><div class="stat">match <b id="mtick">–</b> · <b id="mpause">–</b></div><div class="stat">recorder <b id="rpackets">–</b> packets · tick <b id="rtick">–</b></div><div class="stat">cash <b id="cash">–</b> · weather <b id="weather">–</b></div><div class="stat">git <b id="git">–</b></div></header>
-<main><section class="board" id="board"></section><section class="sessions" id="sessions"></section></main>
+<header><h1>ORBITAL FOUNDRY · FACTORY</h1><div class="stat">managers <b id="cm">–</b> · orchestrators <b id="co">–</b> · workers <b id="cw">–</b></div><div class="stat">match <b id="mtick">–</b> · <b id="mpause">–</b></div><div class="stat">recorder <b id="rpackets">–</b> packets · tick <b id="rtick">–</b></div><div class="stat">cash <b id="cash">–</b> · weather <b id="weather">–</b></div><div class="stat">git <b id="git">–</b></div></header>
+<main><section class="board" id="board"></section><section id="managers"></section></main>
 <footer>auto-refresh 3s · <span id="updated">–</span></footer>
 <script>
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = (n) => n == null ? "–" : "$" + Math.round(n).toLocaleString();
+const pill = (s) => '<span class="pill '+esc((s||"idle").toLowerCase())+'">'+esc(s||"idle")+'</span>';
+const head = (role, x) => '<div class="head"><b>'+esc(role)+'</b><span>'+esc(x.model)+'</span>'+pill(x.status)+'<span class="meta">'+esc(x.description||"")+'</span></div>';
+const body = (x) => '<div class="meta">'+esc(x.next || x.snippet)+'</div>';
 async function tick(){
   try{
     const s = await (await fetch("/api/state")).json();
+    cm.textContent = s.counts.managers; co.textContent = s.counts.orchestrators; cw.textContent = s.counts.workers;
     if(s.match?.ok){ mtick.textContent = s.match.tick; mpause.textContent = s.match.paused ? "paused" : "live"; }
     if(s.recorder?.ok){ rpackets.textContent = s.recorder.packets; rtick.textContent = s.recorder.last_tick; cash.textContent = money(s.recorder.cash); weather.textContent = s.recorder.weather ?? "–"; }
     else { rpackets.textContent = "offline"; }
@@ -228,9 +255,11 @@ async function tick(){
     board.innerHTML = ["todo","in-progress","in-review","blocked","done"].map(d =>
       '<div class="col"><h2>'+esc(d)+' ('+(s.board[d]?.length??0)+')</h2>'+
       (s.board[d]??[]).map(t => '<div class="task"><b>'+esc(t.id)+'</b> <span>'+esc(t.priority)+'</span><br>'+esc(t.title)+'</div>').join("")+'</div>').join("");
-    sessions.innerHTML = (s.sessions??[]).map(x => '<div class="session"><h3>'+esc(x.role)+' · '+esc(x.model)+'</h3><div class="meta">'+esc(x.description)+'</div>'+
-      '<div><span class="pill '+esc((x.status||"idle").toLowerCase())+'">'+esc(x.status||"idle")+'</span><span class="pill">'+new Date(x.mtime).toLocaleTimeString()+'</span></div>'+
-      '<div class="snippet">'+esc(x.next || x.snippet)+'</div></div>').join("");
+    managers.innerHTML = (s.managers??[]).map(m => '<div class="manager">'+head("manager",m)+body(m)+
+      m.orchestrators.map(o => '<div class="orch">'+head("orchestrator",o)+body(o)+
+        o.workers.map(w => '<div class="worker">'+head("worker",w)+body(w)+'</div>').join("")+'</div>').join("")+
+      m.workers.map(w => '<div class="worker orphan">'+head("worker (direct)",w)+body(w)+'</div>').join("")+
+      '</div>').join("");
     updated.textContent = new Date(s.updatedAt).toLocaleTimeString();
   }catch(e){ updated.textContent = "dashboard error: "+e.message; }
 }
@@ -239,17 +268,14 @@ tick(); setInterval(tick, 3000);
 
 const server = http.createServer(async (req, res) => {
   if (req.url === "/api/state") {
-    const [recorder, match, git] = await Promise.all([readRecorder(), readMatch(), gitInfo()]);
-    const body = JSON.stringify({
-      board: readBoard(),
-      sessions: readSessions(),
-      recorder,
-      match,
-      git,
-      updatedAt: Date.now(),
-    });
+    const [{ managers, counts }, recorder, match, git] = await Promise.all([
+      Promise.resolve(readManagers()),
+      readRecorder(),
+      readMatch(),
+      gitInfo(),
+    ]);
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(body);
+    res.end(JSON.stringify({ board: readBoard(), managers, counts, recorder, match, git, updatedAt: Date.now() }));
     return;
   }
   if (req.url === "/health") {
