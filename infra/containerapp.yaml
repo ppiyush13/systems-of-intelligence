@@ -2,19 +2,23 @@ apiVersion: 2024-03-01
 location: westus3
 name: spacerace-ground
 properties:
-  managedEnvironmentId: /subscriptions/REPLACE/resourceGroups/hack-rg/providers/Microsoft.App/managedEnvironments/spacerace-env
+  managedEnvironmentId: /subscriptions/0e85fac0-d352-4756-89ae-ea6892e4b54b/resourceGroups/hack-rg/providers/Microsoft.App/managedEnvironments/spacerace-env
   configuration:
-    minReplicas: 1
+    minReplicas: 0
     maxReplicas: 1
     secrets:
       - name: spacerace-token
         value: REPLACE
-      - name: anthropic-key
+      - name: acr-password
         value: REPLACE
+    registries:
+      - server: srihack7d3210.azurecr.io
+        username: REPLACE
+        passwordSecretRef: acr-password
   template:
     containers:
       - name: ingestor
-        image: REPLACE.azurecr.io/spacerace-ground:latest
+        image: srihack7d3210.azurecr.io/spacerace-ground:latest
         env:
           - name: SPACERACE_API_URL
             value: REPLACE

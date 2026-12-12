@@ -121,3 +121,39 @@ Keychain items once the accounts are deleted or the passwords are rotated.
 
 - 2026-12-11: initial provisioning (tenant fix, replication retry), 5 users + group + `hack-rg`
   verified; credentials moved to macOS Keychain and the plaintext folder deleted.
+
+## 10. Container path (prepared 2026-12-11)
+
+| Item | Value |
+|---|---|
+| Registry | `srihack7d3210.azurecr.io` (ACR Basic) |
+| Image | `spacerace-ground:latest` |
+| Container Apps env | `spacerace-env` |
+| Default domain | `livelymeadow-0ea59549.westus3.azurecontainerapps.io` |
+| App | `spacerace-ground` (min 0, max 1, no ingress) |
+| Role | `AcrPush` for `Azure Admin` on the registry |
+
+Builds: push to `main` (or run `image.yml`) triggers `.github/workflows/image.yml`,
+which builds `linux/amd64` and pushes to ACR using repo secrets
+`ACR_LOGIN_SERVER`, `ACR_USERNAME`, `ACR_PASSWORD`. ACR admin user is enabled;
+disable it after the event.
+
+Gotchas:
+- `az acr build` fails with `TasksOperationsNotAllowed` on the free trial.
+- Local Docker is not viable here: Colima in x86_64 mode panics
+  (`Page expected to be: 4, but self identifies as 0`). Use GitHub Actions.
+- The app is intentionally at min replicas 0 with placeholder env vars.
+
+Event day, after the Discord drop:
+
+```bash
+az containerapp secret set -g hack-rg -n spacerace-ground \
+  --secrets spacerace-token="<sr-token>"
+az containerapp update -g hack-rg -n spacerace-ground \
+  --set-env-vars SPACERACE_API_URL="<match-url>" \
+                   SPACERACE_API_TOKEN=secretref:spacerace-token \
+  --min-replicas 1 --max-replicas 1
+az containerapp logs show -g hack-rg -n spacerace-ground --tail 30
+```
+
+Scale back to 0 when done. Delete `hack-rg` after the event.
