@@ -28,3 +28,18 @@ Measured t2540-2559: 6 sats, all health >= 0.99, fleet compute revenue $9,340/ti
 Compute price $268 at 201 PFLOP world supply (cap 100). Marginal 2c sat: gross ~$1,470/tick, minus ~$210/tick price cannibalisation
 of our fleet = ~$1,260/tick net; unit cost $486K + ~$75/tick interest -> payback ~410 ticks; 7,500 ticks left.
 Cash stays >= $1.0M (revenue is adding ~$9K/tick). Lifters are scrapped the tick they arrive (lifter_c3 was struck after 7 ticks idle).
+
+## F4 — tick ~3110 — Stop compute expansion; new units are beamers (cap 8), else repay credit
+Measured: 26 sats. Compute revenue $21.5K/tick (t2950-3050) -> $21.8K/tick (t3050-3105) while ~8 units were added: marginal ~0.
+World compute supply 419 PFLOP (cap 102), price $169. The daemon's marginal estimate ($556) ignored rival supply growth; it over-built by several units.
+beamer_2 measured $560/tick steady, health 0.99, 293 K. Beam price $366 (supply 62 MWh, cap 129) and falling.
+Beamer unit (power_beamer_sat, $121K kit + $266K launch = ~$390K): ~$480-550/tick -> payback ~750-810 ticks vs 6,970 left.
+Rule: invest only if payback < 25% of ticks left and beamers < 8; otherwise surplus cash above the $1.0M floor repays credit.
+
+## F5 — ZBLAN pathfinder (Play C), approved by the human ("go"): factory launch ~$470K; capsule launch ~$460K only after production is seen
+Why: zero-g manufacturing is 0% saturated at $175K/t. Recipe zblan_optical_fiber: 0.45 t refined_rare + 0.7 t silicon -> 0.6 t fiber on a shipyard_core
+(not vacuum-only, 4.2 t). Earth inputs ~$30K per 0.6 t ($105K of product). Reentry stand PASS t3385: return_capsule (bp-39821, 5.9 t dry)
++ 8 t cargo lands at 7.9 m/s (limit 8.0) -> fly <= 7 t cargo.
+Unknowns this flight settles: does the recipe run at leo_return on Earth-bought feedstock (vibration_sensitive), and at what rate.
+Launch 1: zg_factory_lite (frame_orbital + shipyard_core + solar + radiator, 9.05 t) + 1.7 t refined_rare + 2.65 t silicon (-> ~2.3 t fiber, ~$400K).
+Cash may dip below the $1.0M floor briefly; fleet revenue ~$22K/tick refills it. MEO probe: engine-less sats cannot transit (receipt t3381).

@@ -8,13 +8,13 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-const CFG = { FLOOR: 1_000_000, UNIT_COST: 490_000, UNIT_PFLOP: 5.6, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
-  MAX_PAYBACK_FRAC: 0.4, MAX_UNITS: 30, KIT_BP: "compute_sat_2c", PROG: "compute_sat_v3", PREFIX: "c2" };
+const CFG = { FLOOR: 1_000_000, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 14, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
+  MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v2", PREFIX: "beamer" };
 const base = "https://space-race.durableintel.com";
 const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
 const db = new DatabaseSync("runtime/local/state.db", { readOnly: true });
 const stateFile = "runtime/ops/fleet-state.json";
-const st = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : { nextIdx: 9, lastRepair: {}, lastInvestTick: 0, alerts: [] };
+const st = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : { nextIdx: 3, lastRepair: {}, lastInvestTick: 0, alerts: [] };
 const save = () => fs.writeFileSync(stateFile, JSON.stringify(st));
 const log = (m) => { const line = `${new Date().toISOString()} ${m}`; console.log(line); fs.appendFileSync("runtime/ops/fleet.log", line + "\n"); };
 const post = async (actions, key) => {
@@ -25,11 +25,11 @@ const post = async (actions, key) => {
 };
 const pulse = () => { const r = db.prepare("select payload from packets where kind='telemetry_pulse' order by seq desc limit 1").get(); return r ? JSON.parse(r.payload).data : null; };
 const pulseAt = (tick) => { const r = db.prepare("select payload from packets where kind='telemetry_pulse' and tick<=? order by tick desc, seq desc limit 1").get(tick); return r ? JSON.parse(r.payload).data : null; };
-let macro = null, macroTick = 0, campaign = null, lastTick = 0;
+let beam = null, macro = null, macroTick = 0, campaign = null, lastTick = 0;
 
 async function refreshMacro(tick) {
   if (tick - macroTick < 15) return;
-  try { const j = await (await fetch(base + "/v1/market/macro")).json(); macro = j.sectors.orbital_compute; macroTick = tick; } catch {}
+  try { const j = await (await fetch(base + "/v1/market/macro")).json(); macro = j.sectors.orbital_compute; beam = j.sectors.beamed_energy; macroTick = tick; } catch {}
 }
 
 
@@ -42,9 +42,9 @@ async function reconcile(tick) {
   if (!j?.company) return;
   const acts = [];
   const progs = Object.values(j.company.site_autonomy_programs ?? {}).map((x) => x.name);
-  for (const [name, file] of [["compute_sat_v3", "ground/flight/onboard/compute_sat_v3.py"], ["beamer_sat_v2", "ground/flight/onboard/beamer_sat.py"]])
+  for (const [name, file] of [["compute_sat_v4", "ground/flight/onboard/compute_sat_v4.py"], ["beamer_sat_v2", "ground/flight/onboard/beamer_sat.py"]])
     if (!progs.includes(name)) acts.push({ kind: "upload_site_autonomy", name, source: fs.readFileSync(file, "utf8") });
-  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v2" : "compute_sat_v3");
+  const progFor = (label) => (/beamer/.test(label) ? "beamer_sat_v2" : /^zg/.test(label) ? "zg_factory_v1" : "compute_sat_v4");
   const idOf = (name) => Object.values(j.company.site_autonomy_programs ?? {}).filter((x) => x.name === name).map((x) => x.id);
   for (const k of Object.values(j.payload_kits ?? {})) if (k.node_id === "leo_return") {
     acts.push({ kind: "deploy_kit", kit_id: k.id, label: k.label }, { kind: "bind_site_autonomy", assembly_id: k.label, program_id: progFor(k.label) },
@@ -86,13 +86,15 @@ async function step() {
   }
   // 2/3. capital allocation
   let decision = "hold", payback = null, marginal = null;
-  if (macro && revTick > 0 && span >= 20) {
-    const k = 0.65 / macro.demand_capacity, P = macro.clearing_price_usd, Q = macro.tick_world_supply;
-    const dPfrac = -(k * CFG.UNIT_PFLOP) / (1 + k * Q);              // relative price change from one more unit
-    const perSat = revTick / Math.max(1, sats.length);
-    marginal = perSat * (1 + dPfrac) + revTick * dPfrac - CFG.UNIT_COST * 0.00015; // net of cannibalisation and interest
+  if (macro && beam && revTick > 0 && span >= 20) {
+    // Compute expansion stopped at t3106: fleet compute revenue was flat ($21.5K -> $21.8K/tick) while 8 units were added
+    // (rivals added supply too; price $170). New units are beamers: measured ~1.5 MWh/tick each in LEO.
+    const beamers = sats.filter((a) => /^beamer/.test(a.label)).length;
+    const kb = 0.65 / beam.demand_capacity, Pb = beam.clearing_price_usd;
+    const dPb = -(kb * CFG.UNIT_MWH) / (1 + kb * beam.tick_world_supply);
+    marginal = CFG.UNIT_MWH * Pb * (1 + dPb) + beamers * CFG.UNIT_MWH * Pb * dPb - CFG.UNIT_COST * 0.00015;
     payback = marginal > 0 ? CFG.UNIT_COST / marginal : Infinity;
-    const investable = payback < left * CFG.MAX_PAYBACK_FRAC && sats.length < CFG.MAX_UNITS;
+    const investable = payback < left * CFG.MAX_PAYBACK_FRAC && beamers < CFG.MAX_BEAMERS;
     const wx = p.home_weather?.clearance;
     if (investable && !campaign && p.cash - CFG.UNIT_COST >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 12 && minH >= 0.8) {
       decision = "invest"; st.lastInvestTick = tick; const idx = st.nextIdx++; save();
