@@ -1,36 +1,73 @@
 #!/usr/bin/env bash
-# Ticks every manager session listed in runtime/managers/*.sid.
-# Start managers with: factory/scripts/manager.sh <name>
+# Supervisor for auto-started factory managers.
+# - reads the dashboard API
+# - starts one tmux manager per pair of uncovered todo tasks
+# - stops its own auto-mgr-* sessions once their tasks are done
+# - never touches `spacerace` or user-owned terminal sessions
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-INTERVAL=${INTERVAL:-30}
-MGR="$ROOT/runtime/managers"
-mkdir -p "$MGR" "$ROOT/runtime/locks" "$ROOT/runtime/logs"
+STATE_URL=${STATE_URL:-http://127.0.0.1:8788/api/state}
+LOG="$ROOT/runtime/watch/supervisor.log"
+mkdir -p "$ROOT/runtime/watch"
 
-tick() {
-  name=$1
-  sid=$2
-  lock="$ROOT/runtime/locks/$name.tick"
-  mkdir "$lock" 2>/dev/null || return 0
-  (
-    cd "$ROOT" || exit 0
-    opencode run --session "$sid" --agent manager --auto \
-      "TICK: render the board, dispatch todo tasks, handle escalations. End with STATUS:" \
-      >>"$ROOT/runtime/logs/$name.log" 2>&1
-  )
-  rmdir "$lock" 2>/dev/null || true
-}
+log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG"; }
 
-echo "factory supervisor: $MGR/*.sid every ${INTERVAL}s (Ctrl-C to stop)"
+log "supervisor start"
 while [ ! -f "$ROOT/runtime/STOP" ]; do
-  shopt -s nullglob
-  for f in "$MGR"/*.sid; do
-    name=$(basename "$f" .sid)
-    sid=$(cat "$f")
-    tick "$name" "$sid" &
+  state=$(curl -s --max-time 3 "$STATE_URL" 2>/dev/null || true)
+  if [ -z "$state" ]; then
+    log "dashboard offline; waiting"
+    sleep 30
+    continue
+  fi
+
+  todo=$(printf '%s' "$state" | jq -r '.board.todo[]?.id' 2>/dev/null | sort -u)
+  covered=$(printf '%s' "$state" | jq -r '.managers[]?.orchestrators[]?.description' 2>/dev/null | grep -oE '(T|R|V)[0-9]+' | sort -u)
+  done_ids=$(printf '%s' "$state" | jq -r '.board.done[]?.id' 2>/dev/null | sort -u)
+  autos=$(tmux ls -F '#{session_name}' 2>/dev/null | grep '^auto-mgr-' || true)
+
+  uncovered=""
+  for id in $todo; do
+    printf '%s\n' "$covered" | grep -qx "$id" && continue
+    printf '%s\n' "$autos" | grep -q "$id" && continue
+    uncovered="$uncovered $id"
   done
-  wait
-  sleep "$INTERVAL"
+  uncovered=$(echo $uncovered)
+
+  if [ -n "$uncovered" ]; then
+    # shellcheck disable=SC2086
+    set -- $uncovered
+    while [ $# -gt 0 ]; do
+      a=$1; shift
+      b=""
+      if [ $# -gt 0 ]; then b=$1; shift; fi
+      tasks=$a
+      [ -n "$b" ] && tasks="$a,$b"
+      name="auto-mgr-$(echo "$tasks" | tr ',' '-')"
+      if ! tmux has-session -t "$name" 2>/dev/null; then
+        tmux new-session -d -s "$name" -c "$ROOT"
+        tmux send-keys -t "$name" "factory/scripts/claude-factory.sh \"run factory $tasks\"" C-m
+        log "started $name -> $tasks"
+      fi
+    done
+  fi
+
+  for s in $autos; do
+    ids=$(echo "$s" | sed 's/^auto-mgr-//' | tr '-' ' ' | grep -oE '(T|R|V)[0-9]+')
+    all_done=1
+    for id in $ids; do
+      printf '%s\n' "$done_ids" | grep -qx "$id" || all_done=0
+    done
+    if [ "$all_done" = "1" ]; then
+      created=$(tmux display-message -p -t "$s" '#{session_created}' 2>/dev/null || echo 0)
+      now=$(date +%s)
+      if [ $((now - created)) -gt 300 ]; then
+        tmux kill-session -t "$s" 2>/dev/null && log "stopped $s (tasks done)"
+      fi
+    fi
+  done
+
+  sleep 60
 done
-echo "supervisor stopped"
+log "supervisor stop"

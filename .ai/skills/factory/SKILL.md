@@ -256,3 +256,19 @@ tmux attach -t mgr1
 Each argument is one manager; each manager dispatches exactly those tasks.
 Claims are atomic and merges are serialized, so overlapping lists are safe but
 wasteful. More managers means more Fable sessions on the same $500 credit.
+
+### Supervisor
+
+`factory/scripts/supervisor.sh` runs in tmux session `factory-supervisor` and:
+
+- reads `http://127.0.0.1:8788/api/state` every 60s
+- starts `auto-mgr-*` sessions for todo tasks with no orchestrator
+- gives each manager at most 2 tasks
+- stops its own sessions once their tasks are in `done` (5 min grace)
+- never touches `spacerace` or user-owned terminal sessions
+
+```bash
+tmux attach -t factory-supervisor
+tail -f runtime/watch/supervisor.log
+touch runtime/STOP        # stop the loop
+```
