@@ -68,11 +68,11 @@ loop posts actions.
 
 - OpenCode: `/run-factory` (manager agent).
 - Claude Code: `claude --agent manager`, then `/run-factory`.
-- `run factory` = smoke `S1`; `run factory all` = full board.
+- `run factory` = full board; `run factory T1,T2` = selected tasks.
 
 ## Next
 
-1. Run the `S1` smoke through the factory, then `run factory all`.
+1. Run `factory/scripts/claude-factory.sh "run factory"` on the full board.
 2. Tomorrow: register company, set cloud env, scale to 1, verify `/status`.
 2. Control policy: fuel, launch, sell (T5).
 3. Porkchop planner (T3) and ascent alignment (T4).

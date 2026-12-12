@@ -42,8 +42,7 @@ never merge.
 
 ## Run modes
 
-- `run factory` → dispatch **only S1** (smoke). Ignore other todo tasks.
-- `run factory all` → every todo task, one orchestrator each.
+- `run factory` → every todo task, one orchestrator each.
 - `run factory T1,T2` → only those task IDs.
 - Any other brief → follow it.
 

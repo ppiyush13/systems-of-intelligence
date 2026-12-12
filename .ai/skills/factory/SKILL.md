@@ -157,12 +157,10 @@ not subagent nesting.
 
 - OpenCode TUI: `/run-factory` (selects the `manager` agent).
 - Claude Code: start `claude --agent manager`, then `/run-factory`.
-- `run factory` = smoke task `S1` only.
-- `run factory all` = every todo task.
+- `run factory` = every todo task.
+- `run factory T1,T2` = selected tasks.
 - `run factory T1,T2` = those tasks.
 
-`S1` is a safe end-to-end smoke: a worker writes `docs/factory-smoke.md`, the
-orchestrator reviews and merges it, and the task lands in `done/`.
 
 ## 14. No approval prompts
 
@@ -197,7 +195,7 @@ just makes the type visible to the orchestrator's Agent tool.
 
 ### Run modes (both hosts)
 
-- `run factory` → only S1, the smoke task.
+- `run factory` → every todo task.
 - `run factory all` → every todo task, one orchestrator per task.
 - `run factory T1,T2` → only those tasks.
 
