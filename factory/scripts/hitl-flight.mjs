@@ -42,6 +42,12 @@ const res = await fetch(`${base}/v1/company/test-stand/flight`, {
   body: JSON.stringify(body),
 });
 const text = await res.text();
+try {
+  fs.mkdirSync("runtime", { recursive: true });
+  fs.writeFileSync("runtime/hitl-last.json", text);
+} catch {
+  // ignore
+}
 console.log(`HTTP ${res.status}`);
 console.log(text.slice(0, 4000));
 

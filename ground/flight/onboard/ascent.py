@@ -1,56 +1,54 @@
-"""Ascent controller for the onboard Python-subset VM.
-
-Key names and units come from resources/R1.md, sections 4.1, 4.2 and 5. The
-names were documented from the ICDs and have not been observed in flight.
-
-Telemetry keys read (flat keys of the telem dict, R1 4.1):
-  alt_m            altitude above the surface, m
-  r_m              radial distance from the body centre, m
-  body_radius_m    body mean radius, m
-  body_mu_m3_s2    standard gravitational parameter, m^3/s^2
-  v_radial_ms      radial velocity, m/s, positive up
-  v_tangential_ms  inertial horizontal prograde velocity, m/s
-  stage_fuel_t     propellant left in the active stage, t
-  min_throttle     deep-throttle floor when the engine runs, fraction (0.32)
-  target_alt_m     target parking orbit altitude above the surface, m
-  stage_idx        0-indexed active stage, unitless
-  fairing_attached fairing still on, bool
-  dyn_pressure_pa  dynamic pressure Q, Pa
-  max_q_limit_pa   structural Max-Q limit, Pa
-  engine_count     engines on the active stage, count (a float in the schema)
-
-Command keys returned (R1 4.2, phase "ascent"):
-  throttle         0.0, or min_throttle..1.0
-  pitch_deg        -90.0..90.0, degrees
-  stage_sep        bool, commanded on an empty stage
-  fairing_jettison bool
-  active_engines   integer, 1..n_total
-
-Persistent mem keys (read with get, written by index assignment):
-  sep_idx          stage_idx of the last stage_sep command
-  sep_tries        stage_sep commands sent at sep_idx
-
-Orbit rule: bound, periapsis altitude >= 150 km, eccentricity < 0.22, and
-apoapsis altitude < 4 * insert altitude. The 145 km and 150 km floors and the
-110 km atmosphere top are Earth-only constants, because no telemetry key
-gives them. Insert altitude = max(target_alt_m, 145 km).
-
-Final stage: once stage_sep has been commanded twice at the same stage_idx,
-the controller stops commanding it there and coasts on the empty stage.
-
-Not handled:
-  - angle-of-attack limit near max-Q
-  - booster recovery
-  - non-Earth bodies (the 145/150 km and 110 km constants apply to Earth only)
-  - closed-loop apoapsis targeting; steering comes only from the open-loop
-    pitch switch at 40 km
-  - stage counting: the final stage gets inferred from repeated commands,
-    since no telemetry key gives the stage count
-
-The VM does no auto-SECO and no auto stage separation, so both are commanded
-explicitly below.
-"""
-
+# Ascent controller for the onboard Python-subset VM.
+#
+# Key names and units come from resources/R1.md, sections 4.1, 4.2 and 5. The
+# names were documented from the ICDs and have not been observed in flight.
+#
+# Telemetry keys read (flat keys of the telem dict, R1 4.1):
+#   alt_m            altitude above the surface, m
+#   r_m              radial distance from the body centre, m
+#   body_radius_m    body mean radius, m
+#   body_mu_m3_s2    standard gravitational parameter, m^3/s^2
+#   v_radial_ms      radial velocity, m/s, positive up
+#   v_tangential_ms  inertial horizontal prograde velocity, m/s
+#   stage_fuel_t     propellant left in the active stage, t
+#   min_throttle     deep-throttle floor when the engine runs, fraction (0.32)
+#   target_alt_m     target parking orbit altitude above the surface, m
+#   stage_idx        0-indexed active stage, unitless
+#   fairing_attached fairing still on, bool
+#   dyn_pressure_pa  dynamic pressure Q, Pa
+#   max_q_limit_pa   structural Max-Q limit, Pa
+#   engine_count     engines on the active stage, count (a float in the schema)
+#
+# Command keys returned (R1 4.2, phase "ascent"):
+#   throttle         0.0, or min_throttle..1.0
+#   pitch_deg        -90.0..90.0, degrees
+#   stage_sep        bool, commanded on an empty stage
+#   fairing_jettison bool
+#   active_engines   integer, 1..n_total
+#
+# Persistent mem keys (read with get, written by index assignment):
+#   sep_idx          stage_idx of the last stage_sep command
+#   sep_tries        stage_sep commands sent at sep_idx
+#
+# Orbit rule: bound, periapsis altitude >= 150 km, eccentricity < 0.22, and
+# apoapsis altitude < 4 * insert altitude. The 145 km and 150 km floors and the
+# 110 km atmosphere top are Earth-only constants, because no telemetry key
+# gives them. Insert altitude = max(target_alt_m, 145 km).
+#
+# Final stage: once stage_sep has been commanded twice at the same stage_idx,
+# the controller stops commanding it there and coasts on the empty stage.
+#
+# Not handled:
+#   - angle-of-attack limit near max-Q
+#   - booster recovery
+#   - non-Earth bodies (the 145/150 km and 110 km constants apply to Earth only)
+#   - closed-loop apoapsis targeting; steering comes only from the open-loop
+#     pitch switch at 40 km
+#   - stage counting: the final stage gets inferred from repeated commands,
+#     since no telemetry key gives the stage count
+#
+# The VM does no auto-SECO and no auto stage separation, so both are commanded
+# explicitly below.
 
 def step(telem, mem):
     alt = telem["alt_m"]
@@ -98,23 +96,31 @@ def step(telem, mem):
             peri_alt = a * (1.0 - ecc) - body_radius
             apo_alt = a * (1.0 + ecc) - body_radius
 
-    # Bound-orbit cutoff (SECO): all four conditions must hold.
-    in_orbit = False
-    if bound and peri_alt >= CUTOFF_PERI_ALT_M and ecc < 0.22 and apo_alt < 4.0 * insert_alt:
-        in_orbit = True
+    # SECO: stop when the state is already a usable orbit, or when the
+    # horizontal speed reaches circular speed at the target altitude. The
+    # speed test prevents an overshoot into a hyperbolic escape when the
+    # eccentricity test is not yet satisfied.
+    v_circ = 0.0
+    if r > 0.0 and mu > 0.0:
+        v_circ = (mu / r) ** 0.5
+    speed_cutoff = alt >= insert_alt - 10000.0 and v_circ > 0.0 and vt >= 0.995 * v_circ and abs(vr) < 150.0
+    orbit_cutoff = bound and peri_alt >= CUTOFF_PERI_ALT_M and abs(apo_alt - insert_alt) <= 60000.0
+    in_orbit = speed_cutoff or orbit_cutoff
 
-    # Open-loop pitch program. Above 40 km the vehicle pitches 30 degrees only
-    # while the orbit stays bound and apoapsis sits below the insert altitude.
-    # Otherwise it burns horizontally, which raises periapsis without raising
-    # apoapsis further.
+    # Pitch: vertical initially, then a gravity turn to 30 deg, then hold the
+    # target altitude with a proportional vertical correction.
     if alt < 1000.0:
         pitch = 90.0
     elif alt < 40000.0:
         pitch = 90.0 - (alt / 40000.0) * 60.0
-    elif bound and apo_alt < insert_alt:
+    elif alt < 150000.0:
         pitch = 30.0
     else:
-        pitch = 0.0
+        pitch = (insert_alt - alt) / 2000.0 - vr / 5.0
+        if pitch > 30.0:
+            pitch = 30.0
+        if pitch < -30.0:
+            pitch = -30.0
 
     # Staging and thrust decision. Outside a valid orbit, an empty stage gets
     # stage_sep, up to MAX_SEP_ATTEMPTS times at the same stage_idx.
