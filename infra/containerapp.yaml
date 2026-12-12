@@ -6,6 +6,10 @@ properties:
   configuration:
     minReplicas: 0
     maxReplicas: 1
+    ingress:
+      external: true
+      targetPort: 8080
+      transport: http
     secrets:
       - name: spacerace-token
         value: REPLACE
@@ -26,6 +30,8 @@ properties:
             secretRef: spacerace-token
           - name: SPACERACE_DB
             value: /data/state.db
+          - name: STATUS_PORT
+            value: "8080"
         volumeMounts:
           - volumeName: data
             mountPath: /data

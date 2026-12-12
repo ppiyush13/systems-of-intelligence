@@ -67,6 +67,15 @@ function readBody(req) {
   });
 }
 
+const PRICES = { lox: 200, lch4: 800, lh2: 5000, rp1: 700, xenon: 120000 };
+
+function applyAction(state, action) {
+  if (action.kind === "spot_trade") {
+    const price = PRICES[action.commodity] ?? 0;
+    state.cash -= Number(action.delta_tonnes ?? 0) * price;
+  }
+}
+
 export function createServer({ host = "127.0.0.1", port = 8787 } = {}) {
   const state = new State();
   const wss = new WebSocketServer({ noServer: true });
@@ -126,7 +135,10 @@ export function createServer({ host = "127.0.0.1", port = 8787 } = {}) {
         return json(res, 400, { ok: false, error: "bad json" });
       }
       const batch = body.actions ?? [];
-      state.actions.push(...batch);
+      for (const action of batch) {
+        state.actions.push(action);
+        applyAction(state, action);
+      }
       const packet = state.packet("action_receipt", {
         ok: true,
         summary: `${batch.length} queued`,
@@ -134,6 +146,15 @@ export function createServer({ host = "127.0.0.1", port = 8787 } = {}) {
       });
       state.broadcast(packet);
       return json(res, 200, { ok: true, queued: batch.length, deduplicated: false });
+    }
+
+    if (req.method === "GET" && url.pathname === "/v1/admin/state") {
+      return json(res, 200, {
+        tick: state.tick,
+        seq: state.seq,
+        cash: state.cash,
+        actions: state.actions,
+      });
     }
 
     if (req.method === "GET" && url.pathname === "/v1/company/stream") {

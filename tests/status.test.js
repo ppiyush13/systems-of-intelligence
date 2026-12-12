@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { Store } from "../ground/ingestor/db.js";
+import { startStatusServer } from "../ground/ingestor/status.js";
+
+test("status server reports packet counts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gs-status-"));
+  const store = new Store(join(dir, "state.db"));
+  store.insert({
+    stream_epoch: "e1",
+    seq: 1,
+    kind: "telemetry_pulse",
+    tick: 1,
+    cash_usd: 4000000,
+  });
+  store.setCursor("e1", 1);
+
+  const status = await startStatusServer({ port: 0, store, upstream: "mock" });
+  const base = `http://127.0.0.1:${status.port}`;
+  try {
+    const health = await (await fetch(`${base}/health`)).json();
+    assert.equal(health.ok, true);
+
+    const body = await (await fetch(`${base}/status`)).json();
+    assert.equal(body.telemetry, 1);
+    assert.equal(body.last_seq, 1);
+    assert.equal(body.last_tick, 1);
+    assert.equal(body.upstream, "mock");
+  } finally {
+    await status.close();
+    store.close();
+  }
+});
