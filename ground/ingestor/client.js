@@ -36,9 +36,9 @@ export function wsUrl(base) {
   return url;
 }
 
-function storePacket(store, packet) {
-  store.insert(packet);
-  store.setCursor(packet.stream_epoch, Number(packet.seq));
+async function storePacket(store, packet) {
+  await store.insert(packet);
+  await store.setCursor(packet.stream_epoch, Number(packet.seq));
 }
 
 /** Stream packets into the store until maxTicks telemetry pulses. */
@@ -46,7 +46,7 @@ export async function ingest(base, token, store, { maxTicks = null, onTick = nul
   let ticks = 0;
 
   for (;;) {
-    const after = store.lastSeq();
+    const after = await store.lastSeq();
     try {
       const ticket = await getTicket(base, token);
       const uri = `${wsUrl(base)}/ws/company/stream?ticket=${encodeURIComponent(ticket)}&after_seq=${after}`;
@@ -54,17 +54,23 @@ export async function ingest(base, token, store, { maxTicks = null, onTick = nul
       const reached = await new Promise((resolve, reject) => {
         const ws = new WebSocket(uri);
         ws.on("message", (data) => {
-          const packet = JSON.parse(data.toString());
-          if (packet.kind === "hello") return;
-          storePacket(store, packet);
-          if (packet.kind === "telemetry_pulse") {
-            ticks += 1;
-            if (onTick) onTick(packet);
-            if (maxTicks && ticks >= maxTicks) {
-              ws.close();
-              resolve(true);
+          (async () => {
+            try {
+              const packet = JSON.parse(data.toString());
+              if (packet.kind === "hello") return;
+              await storePacket(store, packet);
+              if (packet.kind === "telemetry_pulse") {
+                ticks += 1;
+                if (onTick) onTick(packet);
+                if (maxTicks && ticks >= maxTicks) {
+                  ws.close();
+                  resolve(true);
+                }
+              }
+            } catch (err) {
+              reject(err);
             }
-          }
+          })();
         });
         ws.on("error", reject);
         ws.on("close", () => resolve(false));
@@ -75,8 +81,8 @@ export async function ingest(base, token, store, { maxTicks = null, onTick = nul
     } catch (err) {
       console.error("[ingestor] reconnecting:", err.message);
       try {
-        for (const packet of await httpBackfill(base, token, store.lastSeq())) {
-          storePacket(store, packet);
+        for (const packet of await httpBackfill(base, token, await store.lastSeq())) {
+          await storePacket(store, packet);
         }
       } catch (err2) {
         console.error("[ingestor] backfill failed:", err2.message);

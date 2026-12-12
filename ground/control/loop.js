@@ -28,7 +28,8 @@ export async function run({
   let sent = 0;
   try {
     for (;;) {
-      const actions = decide(store.latest("telemetry_pulse"));
+      const telemetry = await store.latest("telemetry_pulse");
+      const actions = decide(telemetry);
       if (actions.length) {
         if (live) {
           await postActions(base, token, actions, `ctl-${randomUUID()}`);
@@ -44,7 +45,7 @@ export async function run({
       await sleep(intervalMs);
     }
   } finally {
-    store.close();
+    await store.close();
   }
   return sent;
 }

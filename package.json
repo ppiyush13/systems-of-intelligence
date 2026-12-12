@@ -14,6 +14,7 @@
     "lint": "node tools/lint-vm.js"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "ws": "^8.18.0"
   }
 }

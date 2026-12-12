@@ -1,14 +1,16 @@
 """Prototype ascent controller for the onboard Python-subset VM.
 
-The VM grammar is restricted: no imports, classes, try/except, or lambdas.
-Run `tools/lint_vm.py` before uploading to the paid HITL stand.
+Keys expected in telem: alt_m, speed_ms, radius_m, prop_kg.
+No imports, classes, try/except, or lambdas: the VM rejects them.
 """
 
 
 def step(telem, mem):
     alt = telem["alt_m"]
-    vertical_speed = telem["vr_ms"]
+    speed = telem["speed_ms"]
+    radius = telem["radius_m"]
     prop = telem["prop_kg"]
+    mu = 3.986004418e14
     target_alt = 200000.0
 
     if prop <= 0.0:
@@ -21,8 +23,10 @@ def step(telem, mem):
     else:
         pitch = 30.0
 
+    # Explicit engine cutoff: circular speed at the current radius.
+    v_circ = (mu / radius) ** 0.5
     throttle = 1.0
-    if alt > target_alt and vertical_speed > 0.0:
+    if alt > target_alt and speed >= 0.995 * v_circ:
         throttle = 0.0
 
     return {"throttle": throttle, "pitch_deg": pitch}

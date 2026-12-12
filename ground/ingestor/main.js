@@ -1,6 +1,6 @@
 import { ingest } from "./client.js";
-import { Store } from "./db.js";
 import { startStatusServer } from "./status.js";
+import { createStore } from "./store.js";
 
 const args = process.argv.slice(2);
 function arg(name, fallback) {
@@ -14,7 +14,7 @@ const db = arg("--db", process.env.SPACERACE_DB ?? "runtime/state.db");
 const maxTicks = Number(arg("--max-ticks", "0")) || null;
 const statusPort = Number(arg("--status-port", process.env.STATUS_PORT ?? "8080"));
 
-const store = new Store(db);
+const store = await createStore({ dbPath: db });
 const startedAt = Date.now();
 let status = null;
 try {
@@ -29,12 +29,12 @@ try {
   console.error(`[ingestor] status server disabled: ${err.message}`);
 }
 
-console.log(`[ingestor] ${url} -> ${db}`);
+console.log(`[ingestor] ${url} -> ${process.env.DATABASE_URL ? "postgres" : db}`);
 
 try {
   const ticks = await ingest(url, token, store, { maxTicks });
-  console.log(`[ingestor] stopped after ${ticks} ticks, ${store.count()} packets`);
+  console.log(`[ingestor] stopped after ${ticks} ticks, ${await store.count()} packets`);
 } finally {
   if (status) await status.close();
-  store.close();
+  await store.close();
 }

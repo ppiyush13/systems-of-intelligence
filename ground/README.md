@@ -14,8 +14,8 @@ tools/lint-vm.js   heuristic check for onboard scripts
 tests/             node:test suite
 ```
 
-Node 22+ is required. The only runtime dependency is `ws`; SQLite uses the
-built-in `node:sqlite`.
+Node 22+ is required. Runtime dependencies are `ws` and `pg`. SQLite uses the
+built-in `node:sqlite`; set `DATABASE_URL` to use PostgreSQL instead.
 
 ## Run
 
@@ -41,6 +41,9 @@ npm run control -- --db runtime/state.db --live --once
 
 # status endpoint (served by the ingestor)
 curl -s localhost:8080/status
+
+# cloud storage (PostgreSQL instead of SQLite)
+DATABASE_URL="postgres://user:pass@host:5432/db?sslmode=require" npm run ingest -- --max-ticks 5
 
 # tests
 npm test
