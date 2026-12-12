@@ -45,7 +45,14 @@ Read cash from `telemetry.data.cash`, weather from
 - Step 2 MCP + offline docs: done (`spacerace` connected; `spacerace-docs/`).
 - Step 3 hardware/catalog: done (`resources/hardware.md`).
 - Step 4 ground segment: done in Node (ingestor, RK4, flight, control).
-- Step 5 fuel/HITL/launch: **not done**; gated on T7 and a paid HITL run.
+- Step 5 fuel/HITL/launch: **done** — HITL passed, live orbit 164.7 x 249.2 km.
+
+## Current orbit
+
+- `asm_starter_lifter_1` at `leo_return`, fuel 23.35 t, health 0.99.
+- Orbit 164.7 x 249.2 km, inc 51.6°, launched at azimuth 63.4.
+- Cash **$3,885,820.84**; HITL + fuel spent ~$98k of $4M.
+- Control loop stays **off** until the policy is reviewed against R3.
 
 ## Cloud
 
