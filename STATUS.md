@@ -39,6 +39,14 @@ Read cash from `telemetry.data.cash`, weather from
 `telemetry.data.home_weather.clearance`. The control loop currently reads
 `telemetry.cash_usd` and is wrong until T5 fixes it.
 
+## Quickstart status
+
+- Step 1 register: done.
+- Step 2 MCP + offline docs: done (`spacerace` connected; `spacerace-docs/`).
+- Step 3 hardware/catalog: done (`resources/hardware.md`).
+- Step 4 ground segment: done in Node (ingestor, RK4, flight, control).
+- Step 5 fuel/HITL/launch: **not done**; gated on T7 and a paid HITL run.
+
 ## Cloud
 
 - App: `https://spacerace-ground.livelymeadow-0ea59549.westus3.azurecontainerapps.io`

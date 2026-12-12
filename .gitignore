@@ -165,3 +165,6 @@ Desktop.ini
 # factory
 runtime/
 worktrees/
+
+# Space Race offline docs (contains token)
+spacerace-docs/
