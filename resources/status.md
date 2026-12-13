@@ -270,3 +270,91 @@
 - t7752 | NEV $58.91M | cash $48.26M | rev $20017/tick | min health 0.93 | craft 67 | parts 198 t, avionics 0.0 t | boosters 21
   - repairs 5/5 ok | compute $60/PFLOP, beam $132/MWh | flags: none
   - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t7802 | NEV $60.17M | cash $49.30M | rev $19979/tick | min health 0.93 | craft 67 | parts 197 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $60/PFLOP, beam $129/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t7852 | NEV $60.93M | cash $50.26M | rev $19239/tick | min health 0.93 | craft 67 | parts 197 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $59/PFLOP, beam $125/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t7902 | NEV $62.06M | cash $51.20M | rev $18859/tick | min health 0.93 | craft 67 | parts 197 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $58/PFLOP, beam $129/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t7952 | NEV $62.77M | cash $52.12M | rev $18117/tick | min health 0.93 | craft 67 | parts 195 t, avionics 0.0 t | boosters 21
+  - repairs 9/9 ok | compute $57/PFLOP, beam $121/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8002 | NEV $63.85M | cash $52.99M | rev $17610/tick | min health 0.93 | craft 67 | parts 192 t, avionics 0.0 t | boosters 21
+  - repairs 4/4 ok | compute $56/PFLOP, beam $120/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8052 | NEV $64.57M | cash $53.91M | rev $18584/tick | min health 0.93 | craft 67 | parts 192 t, avionics 0.0 t | boosters 21
+  - repairs 4/4 ok | compute $57/PFLOP, beam $120/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8102 | NEV $65.60M | cash $54.81M | rev $17954/tick | min health 0.93 | craft 67 | parts 189 t, avionics 0.0 t | boosters 21
+  - repairs 4/4 ok | compute $54/PFLOP, beam $119/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8152 | NEV $66.26M | cash $55.69M | rev $17512/tick | min health 0.93 | craft 67 | parts 189 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $55/PFLOP, beam $119/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8202 | NEV $67.34M | cash $56.60M | rev $19145/tick | min health 0.93 | craft 67 | parts 189 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $63/PFLOP, beam $127/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8252 | NEV $68.04M | cash $57.48M | rev $16855/tick | min health 0.93 | craft 67 | parts 189 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $54/PFLOP, beam $119/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8302 | NEV $69.03M | cash $58.31M | rev $16731/tick | min health 0.93 | craft 67 | parts 189 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $52/PFLOP, beam $120/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8352 | NEV $69.77M | cash $59.03M | rev $17160/tick | min health 0.92 | craft 67 | parts 169 t, avionics 0.0 t | boosters 21
+  - repairs 67/67 ok | compute $53/PFLOP, beam $120/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8402 | NEV $70.64M | cash $59.76M | rev $17012/tick | min health 0.93 | craft 67 | parts 214 t, avionics 0.0 t | boosters 21
+  - repairs 63/63 ok | compute $53/PFLOP, beam $121/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8452 | NEV $71.32M | cash $60.62M | rev $16974/tick | min health 0.93 | craft 67 | parts 192 t, avionics 0.0 t | boosters 21
+  - repairs 71/71 ok | compute $52/PFLOP, beam $122/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8502 | NEV $72.35M | cash $61.48M | rev $17196/tick | min health 0.93 | craft 67 | parts 148 t, avionics 0.0 t | boosters 21
+  - repairs 113/113 ok | compute $53/PFLOP, beam $123/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8555 | NEV $72.56M | cash $62.13M | rev $17041/tick | min health 0.92 | craft 67 | parts 192 t, avionics 0.0 t | boosters 21
+  - repairs 101/101 ok | compute $52/PFLOP, beam $123/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8605 | NEV $73.42M | cash $62.64M | rev $17158/tick | min health 0.93 | craft 67 | parts 166 t, avionics 0.0 t | boosters 21
+  - repairs 67/67 ok | compute $52/PFLOP, beam $124/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8655 | NEV $74.28M | cash $63.48M | rev $16778/tick | min health 0.94 | craft 67 | parts 232 t, avionics 0.0 t | boosters 21
+  - repairs 67/67 ok | compute $51/PFLOP, beam $129/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8705 | NEV $74.76M | cash $64.30M | rev $16327/tick | min health 0.93 | craft 67 | parts 232 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $49/PFLOP, beam $123/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8755 | NEV $76.09M | cash $65.20M | rev $18569/tick | min health 0.93 | craft 67 | parts 219 t, avionics 0.0 t | boosters 21
+  - repairs 39/39 ok | compute $58/PFLOP, beam $133/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8805 | NEV $76.44M | cash $66.01M | rev $16118/tick | min health 0.95 | craft 67 | parts 209 t, avionics 0.0 t | boosters 21
+  - repairs 67/67 ok | compute $49/PFLOP, beam $120/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.
+
+- t8855 | NEV $77.55M | cash $66.81M | rev $16154/tick | min health 0.93 | craft 67 | parts 195 t, avionics 0.0 t | boosters 21
+  - repairs 0/0 ok | compute $48/PFLOP, beam $120/MWh | flags: none
+  - phase: HOLD: all builds stopped at t6600. 68 craft, ~$42K/tick. Daemon: repairs, depot, re-sync only. Swarm running. Freeze t7650.

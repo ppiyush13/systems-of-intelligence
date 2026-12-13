@@ -291,6 +291,52 @@ function readSwarmWorkers() {
   });
 }
 
+let timelineCache = { at: 0, value: [] };
+function readTimeline() {
+  const now = Date.now();
+  if (now - timelineCache.at < 60000) return timelineCache.value;
+  const dbPath = path.join(ROOT, "runtime/local/state.db");
+  if (!fs.existsSync(dbPath)) return [];
+  const out = [];
+  let db;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    const pt = (ts) => {
+      try {
+        return new Date(ts).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit" });
+      } catch { return ""; }
+    };
+    const money = (n) => (n == null ? null : "$" + Math.round(n).toLocaleString());
+    const add = (row, type, title, detail) => {
+      if (!row || row.tick == null) return;
+      out.push({ tick: row.tick, time: pt(row.ts), type, title, detail, cash: money(row.cash), fleet: row.fleet ?? null });
+    };
+    const T = "telemetry_pulse";
+    const R = "action_receipt";
+
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.cash') as cash, json_array_length(json_extract(payload,'$.data.assemblies')) as fleet from packets where kind=? order by tick asc limit 1`).get(T), "start", "Registered at Baikonur", "Company co-36918, $4M starting cash.");
+    add(db.prepare(`select tick, received_at as ts from packets where kind=? and json_extract(payload,'$.data.summary') like '%ORBIT ACHIEVED%' order by tick asc limit 1`).get(R), "up", "First orbit", "164.7 × 249.2 km.");
+    add(db.prepare(`select tick, received_at as ts from packets where kind=? and json_extract(payload,'$.data.summary') like '%published service listing%' order by tick asc limit 1`).get(R), "milestone", "First service listing", "Ascent software listed for sale.");
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.beamed_power_revenue_usd') as v from packets where kind=? and json_extract(payload,'$.data.beamed_power_revenue_usd') > 0 order by tick asc limit 1`).get(T), "up", "First beamed-power revenue", "Beamer came online at leo_return.");
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.orbital_compute_revenue_usd') as v from packets where kind=? and json_extract(payload,'$.data.orbital_compute_revenue_usd') > 0 order by tick asc limit 1`).get(T), "up", "First compute revenue", "Compute fleet started earning.");
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.cash') as cash, json_array_length(json_extract(payload,'$.data.assemblies')) as fleet from packets where kind=? order by json_extract(payload,'$.data.cash') asc limit 1`).get(T), "down", "Cash bottom", "Credit-funded fleet build drained cash.");
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.cash') as cash, json_array_length(json_extract(payload,'$.data.assemblies')) as fleet from packets where kind=? order by json_extract(payload,'$.data.cash') desc limit 1`).get(T), "up", "Cash peak", "Revenue outran build spend.");
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.cash') as cash, json_array_length(json_extract(payload,'$.data.assemblies')) as fleet from packets where kind=? order by json_array_length(json_extract(payload,'$.data.assemblies')) desc limit 1`).get(T), "up", "Largest fleet", "Peak assembly count.");
+    const k = db.prepare(`select tick, count(*) as n from packets where kind=? and json_extract(payload,'$.data.summary') like '%catastrophic structural failure%' group by tick order by tick asc`).all(R);
+    if (k.length) {
+      const firstTick = k[0].tick;
+      const n = db.prepare(`select count(distinct json_extract(payload,'$.data.summary')) as n from packets where kind=? and json_extract(payload,'$.data.summary') like '%catastrophic structural failure%' and tick between ? and ?`).get(R, firstTick, firstTick + 50)?.n ?? 0;
+      const ts = db.prepare(`select received_at as ts from packets where tick=? limit 1`).get(firstTick)?.ts;
+      add({ tick: firstTick, ts, n }, "down", "Kessler wipeout", `${n} craft lost across low orbit.`);
+    }
+    add(db.prepare(`select tick, received_at as ts, json_extract(payload,'$.data.cash') as cash, json_array_length(json_extract(payload,'$.data.assemblies')) as fleet from packets where kind=? order by tick desc limit 1`).get(T), "now", "Latest tick", "Live fleet snapshot.");
+
+    out.sort((a, b) => a.tick - b.tick);
+  } catch { /* ignore */ } finally { try { db?.close(); } catch { /* ignore */ } }
+  timelineCache = { at: now, value: out };
+  return out;
+}
+
 function readSwarm() {
   const now = Date.now();
   if (swarmCache.value && now - swarmCache.at < 5000) return swarmCache.value;
@@ -490,6 +536,16 @@ main{padding:14px 18px;display:grid;gap:14px}
 .tile .v{font-size:20px;font-weight:600;color:var(--text);margin-top:2px;line-height:1.1}
 .tile .v.accent{color:var(--accent)}.tile .v.ok{color:var(--ok)}.tile .v.warn{color:var(--warn)}.tile .v.bad{color:var(--bad)}
 .tile .s{font-size:10px;color:var(--dim);margin-top:2px}
+.timeline{position:relative;margin:6px 0 0 8px;padding-left:16px;border-left:2px solid var(--line)}
+.tl{position:relative;padding:5px 0}
+.tl:before{content:"";position:absolute;left:-24px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--bg)}
+.tl.up:before{background:var(--ok)}.tl.down:before{background:var(--bad)}.tl.start:before{background:var(--accent)}.tl.milestone:before{background:var(--warn)}.tl.now:before{background:var(--text)}
+.tl .row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tl .t{color:var(--dim);font-size:11px;min-width:48px}
+.tl .k{color:var(--dim);font-size:11px;min-width:52px}
+.tl .h{font-weight:600;color:var(--text)}
+.tl .d{color:var(--muted);font-size:11px;margin-top:1px}
+.tl .chips{display:flex;gap:6px;margin-top:3px;flex-wrap:wrap}
 .agentrow b{color:var(--text)}
 footer{color:var(--dim);padding:0 18px 18px;font-size:11px}
 </style></head><body>
@@ -499,6 +555,7 @@ footer{color:var(--dim);padding:0 18px 18px;font-size:11px}
 <section class="swarm" id="company-swarm"><div class="swarmhead"><b>COMPANY OPS SWARM · LIVE</b></div><div class="tiles"><div class="tile"><div class="k">running agents</div><div class="v ok" id="co-run">–</div></div></div><div id="co-list"><div class="meta">loading…</div></div></section>
 <section class="swarm" id="worker-swarm"><div class="swarmhead"><b>READ-ONLY SPECIALISTS</b></div><div id="w-list"><div class="meta">loading…</div></div></section>
 <section class="swarm" id="build-swarm"><div class="swarmhead"><b>BUILD SWARM · THIS REPO</b></div><div class="tiles"><div class="tile"><div class="k">agents</div><div class="v accent" id="b-agents">–</div></div><div class="tile"><div class="k">sub-agents</div><div class="v" id="b-subs">–</div></div><div class="tile"><div class="k">task calls</div><div class="v" id="b-tasks">–</div></div><div class="tile"><div class="k">validators</div><div class="v" id="b-val">–</div></div><div class="tile"><div class="k">board cards</div><div class="v" id="b-board">–</div></div><div class="tile"><div class="k">build steps</div><div class="v ok" id="b-steps">–</div></div></div><div class="roles" id="b-roles"></div><div class="boardbar" id="b-boardbar"></div><div class="agentlist" id="b-tasklist"></div></section>
+<section class="swarm" id="timeline-swarm"><div class="swarmhead"><b>CHRONOLOGY · PACIFIC TIME</b></div><div class="timeline" id="timeline"><div class="meta">loading…</div></div></section>
 <section class="board" id="board"></section><section id="managers"></section>
 </main>
 <footer>auto-refresh 6s · <span id="updated">–</span></footer>
@@ -527,6 +584,8 @@ async function tick(){
         o.workers.map(w => '<div class="worker">'+head("worker",w)+body(w)+'</div>').join("")+'</div>').join("")+
       m.workers.map(w => '<div class="worker orphan">'+head("worker (direct)",w)+body(w)+'</div>').join("")+
       '</div>').join("");
+    $id("timeline").innerHTML = (s.timeline||[]).map(x =>
+      '<div class="tl '+esc(x.type)+'"><div class="row"><span class="t">'+esc(x.time)+'</span><span class="k">t'+esc(x.tick)+'</span><span class="h">'+esc(x.title)+'</span></div><div class="d">'+esc(x.detail||"")+'</div><div class="chips">'+(x.cash?'<span class="role">cash '+esc(x.cash)+'</span>':'')+(x.fleet!=null?'<span class="role">fleet '+esc(x.fleet)+'</span>':'')+'</div></div>').join("") || '<div class="meta">no timeline</div>';
     updated.textContent = new Date(s.updatedAt).toLocaleTimeString();
   }catch(e){ updated.textContent = "dashboard error: "+e.message; }
 }
@@ -581,7 +640,7 @@ const server = http.createServer(async (req, res) => {
       gitInfo(),
     ]);
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ board: readBoard(), managers, counts, recorder, match, git, updatedAt: Date.now() }));
+    res.end(JSON.stringify({ board: readBoard(), managers, counts, recorder, match, git, timeline: readTimeline(), updatedAt: Date.now() }));
     return;
   }
   if (req.url === "/health") {
