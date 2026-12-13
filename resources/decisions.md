@@ -71,3 +71,7 @@ Measured: compute revenue was flat at ~$19.5K every tick = 125 PFLOP x $156 (no 
 Plan: up to 22 more two-cluster sats (3 per batch, 20 ticks apart, same gates). ~$580K each. +125 PFLOP at ~$130-150 = +$16-19K/tick gross; price effect on our
 existing output ~-$3K/tick; parts ~+$3-5K/tick at today's debris. Net ~+$9-12K/tick; payback of $12.8M ~1,100-1,400 ticks; 3,780 left. Stops if compute < $140, parts < 60 t, min health < 0.90, or at t7650.
 Also beamer_sat_v5: repair duty reserve only below 0.90 health (v4 was holding beamers at 0.8 duty: ~$200/tick each instead of ~$250).
+
+## F10 — t6470 — Beam price $389/MWh at 52 MWh world supply (36% saturated): add beamers up to 25
+We supply ~18 of the 52 MWh with 12 beamers (~$580/tick each after the v5 duty fix). +10 beamers: price ~$369, fleet beam revenue $7.0K -> ~$12.2K/tick.
+Unit ~$480K at today's launch cost -> payback ~920 ticks; 3,600 left. Gates: price >= $250, parts >= 60 t, min health >= 0.90, 3 per batch, 30 ticks apart, freeze t7650.

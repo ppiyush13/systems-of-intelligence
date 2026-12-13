@@ -183,3 +183,10 @@ swarm/out/ops_work/
 swarm/out/rivals_pub/
 swarm/out/rivals_samples/
 swarm/out/*.prev-*.md
+
+# Timestamped swarm data snapshots (keep reports/scripts)
+swarm/out/ops_t*/
+swarm/out/rivals_t*/
+swarm/out/rivals_samples_t*/
+swarm/out/*_prev_*.md
+swarm/out/ops_scripts/*.json

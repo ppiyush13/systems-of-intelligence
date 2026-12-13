@@ -136,6 +136,7 @@ function readManagers() {
       orchestrators: [],
       workers: [],
     };
+    if ((Date.now() - manager.mtime) / 60000 > 30) manager.status = "done";
 
     const sub = path.join(dir, id, "subagents");
     if (fs.existsSync(sub)) {
@@ -163,6 +164,7 @@ function readManagers() {
           ...statusOf(l.text, meta.finished ? "done" : "working"),
           mtime: fs.statSync(sfull).mtimeMs,
         });
+        if ((Date.now() - agents[agents.length - 1].mtime) / 60000 > 30) agents[agents.length - 1].status = "done";
       }
       const orchestrators = agents.filter((a) => a.role === "orchestrator");
       const workers = agents.filter((a) => a.role !== "orchestrator");
@@ -441,17 +443,20 @@ async function gitInfo() {
 const HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Orbital Foundry · Factory</title>
 <style>
-:root{--bg:#0b0f14;--card:#121821;--line:#223041;--text:#dbe7f3;--dim:#7f93a8;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#60a5fa}
+:root{--bg:#0b0f14;--card:#121821;--line:#223041;--text:#dbe7f3;--dim:#7f93a8;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#60a5fa;--surface:#0e141c;--line-soft:#172230;--muted:#b9c9d9}
+[data-theme="light"]{--bg:#f5f8fc;--card:#ffffff;--line:#d6e0ea;--text:#0f1b2a;--dim:#5b6b7c;--ok:#15803d;--warn:#b45309;--bad:#dc2626;--accent:#2563eb;--surface:#eef3f8;--line-soft:#e3e9f1;--muted:#334155}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
 header{display:flex;gap:18px;align-items:baseline;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 h1{font-size:15px;margin:0;letter-spacing:.08em;color:var(--accent)}
+.themes{display:flex;gap:6px;align-items:center;margin-left:auto;color:var(--dim);font-size:11px}
+.themes select{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:inherit}
 .stat{color:var(--dim)}.stat b{color:var(--text)}
 main{padding:14px 18px;display:grid;gap:14px}
 .board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;height:min(56vh,540px);min-height:220px}
 .col{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .col::-webkit-scrollbar{width:8px}.col::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .col h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:0 0 6px}
-.task{border-left:2px solid var(--line);padding:3px 6px;margin:4px 0;background:#0e141c;border-radius:3px}
+.task{border-left:2px solid var(--line);padding:3px 6px;margin:4px 0;background:var(--surface);border-radius:3px}
 .task b{color:var(--accent)}.task span{color:var(--dim)}
 .manager{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
 .head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:3px}
@@ -465,20 +470,22 @@ main{padding:14px 18px;display:grid;gap:14px}
 @keyframes strobe{0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,0);background:rgba(74,222,128,.07)}50%{box-shadow:0 0 4px 0 rgba(74,222,128,.30);background:rgba(74,222,128,.16)}}
 .pill.running,.pill.working{color:#4ade80;border-color:#4ade80;animation:strobe 2.8s ease-in-out infinite}
 .pill.completed{color:#60a5fa;border-color:#60a5fa;background:rgba(96,165,250,.12)}
+.pill.done{color:#60a5fa;border-color:#60a5fa;background:rgba(96,165,250,.12)}
 .pill.killed{color:#f87171;border-color:#f87171;background:rgba(248,113,113,.12)}
 .pill.idle{color:#fbbf24;border-color:#fbbf24;background:rgba(251,191,36,.12)}
 .pill.recent{color:#94a3b8;border-color:#94a3b8;background:rgba(148,163,184,.12)}
-.snippet{color:#b9c9d9;font-size:11px;max-height:42px;overflow:hidden}
+.pill.terminated{color:#6b7280;border-color:#374151;background:rgba(107,114,128,.12)}
+.snippet{color:var(--muted);font-size:11px;max-height:42px;overflow:hidden}
 .swarm{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 .swarmhead{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
 .swarmhead b{color:var(--accent);text-transform:uppercase;letter-spacing:.08em;font-size:11px}
-.agentrow{font-size:11px;color:#b9c9d9;padding:2px 0;border-bottom:1px solid #172230}
+.agentrow{font-size:11px;color:var(--muted);padding:2px 0;border-bottom:1px solid var(--line-soft)}
 .agentlist{max-height:220px;overflow-y:auto;margin-top:6px;border-top:1px solid var(--line);padding-top:6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .roles,.boardbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0}
-.role{background:#0e141c;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:11px;color:#b9c9d9}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:11px;color:var(--muted)}
 .role b{color:var(--text)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:4px 0 8px}
-.tile{background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .tile .k{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
 .tile .v{font-size:20px;font-weight:600;color:var(--text);margin-top:2px;line-height:1.1}
 .tile .v.accent{color:var(--accent)}.tile .v.ok{color:var(--ok)}.tile .v.warn{color:var(--warn)}.tile .v.bad{color:var(--bad)}
@@ -486,7 +493,7 @@ main{padding:14px 18px;display:grid;gap:14px}
 .agentrow b{color:var(--text)}
 footer{color:var(--dim);padding:0 18px 18px;font-size:11px}
 </style></head><body>
-<header><h1>ORBITAL FOUNDRY · FACTORY</h1></header>
+<header><h1>ORBITAL FOUNDRY · FACTORY</h1><div class="themes"><label for="theme">theme</label><select id="theme"><option value="dark">dark</option><option value="light">light</option></select></div></header>
 <section class="tiles" id="top-tiles"><div class="tile"><div class="k">managers</div><div class="v" id="cm">–</div></div><div class="tile"><div class="k">orchestrators</div><div class="v" id="co">–</div></div><div class="tile"><div class="k">workers</div><div class="v" id="cw">–</div></div><div class="tile"><div class="k">match tick</div><div class="v accent" id="mtick">–</div><div class="s" id="mpause">–</div></div><div class="tile"><div class="k">cash</div><div class="v ok" id="cash">–</div></div><div class="tile"><div class="k">packets</div><div class="v" id="rpackets">–</div><div class="s" id="rtick">tick –</div></div><div class="tile"><div class="k">weather</div><div class="v" id="weather">–</div></div><div class="tile"><div class="k">git</div><div class="v" id="git">–</div></div></section>
 <main>
 <section class="swarm" id="company-swarm"><div class="swarmhead"><b>COMPANY OPS SWARM · LIVE</b></div><div class="tiles"><div class="tile"><div class="k">running agents</div><div class="v ok" id="co-run">–</div></div></div><div id="co-list"><div class="meta">loading…</div></div></section>
@@ -524,6 +531,14 @@ async function tick(){
   }catch(e){ updated.textContent = "dashboard error: "+e.message; }
 }
 const $id = (x) => document.getElementById(x);
+const themeSel = $id("theme");
+const savedTheme = localStorage.getItem("of-theme") || "dark";
+document.documentElement.setAttribute("data-theme", savedTheme);
+themeSel.value = savedTheme;
+themeSel.addEventListener("change", () => {
+  document.documentElement.setAttribute("data-theme", themeSel.value);
+  localStorage.setItem("of-theme", themeSel.value);
+});
 async function swarm(){
   try{
     const s = await (await fetch("/api/swarm")).json();

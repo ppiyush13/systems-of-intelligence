@@ -1,35 +1,35 @@
-# Observer — t5531 (leaderboard 22:52:59Z + 22:53:59Z), co-36918
+# Observer — t7569, co-36918, 2,512 ticks left
 Bottom line:
-1. NEV $20.65M, #2. Banjo #1 at $46.32M: gap $25.7M and widening ~+36K/tick. No rival within $15M is closing.
-2. Revenue $22.1K/tick (t5531), off the $25.1K peak (t5429). Compute $210/PFLOP and falling (world 332 PFLOP vs our 125 cap).
-3. Live risk: avionics 0.0 t vs 0.18 t per deep repair. The next deep-damage craft cannot be repaired.
-4. Repair loop: same craft re-repaired every 1-5 min at health 0.92 (fleet.log). Health not rising. Parts cost unverified.
-5. Cash $16.18M, parts 94 t (floor 50). Standing rules hold; no purchases from other companies.
-Sources: MEASURED = /v1/leaderboard x2 (24 ticks apart), /v1/health (t5533), runtime/ops/fleet-status.json (t5531), resources/status.md (t5529), fleet.log, deals.md (t5527). Other figures ESTIMATE.
+1. #2 by NEV: 56.02M vs Banjo #1 88.34M (gap 32.3M). No rival passes us or Banjo inside 2,512 ticks.
+2. Revenue $42.5K -> $20.5K/tick (t6561 -> t7568, -52%). Price, not capacity: compute $129 -> $62/PFLOP, beam $392 -> $137/MWh. Craft flat at 67.
+3. New builds don't pay: payback 2,431 ticks vs 2,512 left. Keep frozen.
+4. Parts 169 t (t7570). Only leo_return asks are $5,400; our 25 t buy at <= $3,535 (00:19:08) won't fill. Cheapest parts ask is leo_freeflyer 445 t @ $2,000.
+5. Avionics 0.0 t. Open question: does "no cash to other companies" cover buying asks?
 
-## Act now (cash floor $3M, no credit, parts >= 50 t, no cash to other companies)
-A1. Launch 0.5 t avionics to leo_return on ascent_v2. Cost ~$25K (ESTIMATE: 0.5 x $50,943/t, deals.md #4). Covers ~2.8 deep repairs (0.18 t each). Protects a $390-486K sat. Risk: launch failure (3 overshoot RUDs, t5040-5095). Evidence: status.md t5529 "avionics 0.0 t".
-A2. Launch beamer batch of 3 (daemon rule). Cost $1.17M (3 x ~$390K). Cash $16.18M -> $15.0M. Gates pass: beam $283 >= $180, parts 94 >= 60, min health 0.92 >= 0.90 (status.md t5529). Value ~$480/tick each x 4,549 ticks - $390K = ~+$1.8M net per unit (ESTIMATE, undiscounted). Beam price falls ~0.4%/unit.
-A3. Hold compute at 28 sats (125 PFLOP dish cap). Value $0 added; avoids a ~$486K unit. Evidence: fleet-status decision "hold", marginal $401/tick, payback 972 ticks; price $228 -> $210 (t5429 -> t5531).
-A4. Queue a parts supply flight when parts < 70 t. Parts 136 -> 94 t over t5479-5529 (MEASURED, -0.84 t/tick). Repairs take 1.04 t each on deep damage. Keeps the A2 gate open.
-Not doing: co-37699 asks (structural 5 t @ $6.5K, avionics 0.9 t @ $42K, silicon 17.8 t @ $4.5K) are purchases from other companies (rule). MEO beamer deal ($2.7M, deals.md #1): no MEO repair; beamer_meo2 absent from t5110 alive list.
+Sources: MEASURED = /v1/health; two /v1/leaderboard samples 60 s apart (24 ticks); /v1/market/orderbook (~t7572); runtime/ops/fleet-status.json (t7568); resources/status.md (to t7552); fleet.log tail (00:18:35-00:19:08Z); deals.md (t7560). Else ESTIMATE. deals-alerts "passes in ~N ticks" lines are stale (pre-t6601); ignore.
 
-## Watch (ticks-to-pass; ESTIMATE from one 24-tick pair)
-- Banjo #1: 45.28 -> 46.32M (+43.2K/tick). Gap $25.7M, widening. Pass: n/a.
-- Ad Astra #4: 4.338 -> 4.340M (flat). Gap to us $16.3M. Pass: n/a.
-- AmazeAmazeAmaze #5: 4.171 -> 4.250M (+3.3K/tick). Gap to us $16.4M. Pass: n/a.
-- plantastic #3 4.73M and Southworks #6 4.18M: flat.
-- Alert "Southworks passes in ~389 ticks" (deals-alerts t5104): not reproduced; Southworks closing rate 0/tick now.
-- Starbound and Team Kevin (named in old observer.md) are not in the 85 entries above $1M in either sample. Untracked.
+## Act now (cash floor $3M, no credit, parts >= 50 t)
+A1. Keep builds frozen. $0. Avoids ~$0.5M/unit: marginal $197/tick x 2,512 = $0.50M vs $480-580K unit cost. Evidence: fleet-status decision "hold", payback 2,431.5.
+A2. Buy parts at leo_freeflyer: co-36897 ord 445.3 t @ $2,000 (exp t9672); co-39291 8.59 t @ $1,995. Saves $1,535/t vs the $3,535 orbit cap: 50 t = $77K, 445 t = $683K. Cost up to $890K. Haul freeflyer -> leo_return not verified (ESTIMATE). Blocked on A5.
+A3. Don't sell parts: zero bids on the book (orderbook ~t7572). $0.
+A4. Avionics 0.0 t since t6602 (status.md). Deep-damage repair needs avionics. Check current avionics asks before any buy; ord-74959 from the t7340 observer not re-verified.
+A5. HUMAN: does "do not send cash to other companies" cover market trades? The daemon already buys from other companies (fleet.log 00:18:47, 00:19:08). Need yes/no before A2.
+
+## Watch (rates MEASURED over 24 ticks; ETA ESTIMATE)
+- #1 Banjo co-36927: 87.95M -> 88.34M = +$16.2K/tick. Ours +$18.9K/tick. Net +$2.7K/tick closing on a 32.3M gap = ~12,000 ticks. Not a threat.
+- #3 infinity co-44345: 18.44M -> 19.19M = +$31.3K/tick (contracts 12 -> 13). Gap 36.8M. Excess over us +$12.4K/tick = ETA ~2,970 ticks, past game end. One sample; watch.
+- #4 swarmy co-36911: 11.39M -> 12.54M (+$1.15M in 24 ticks; assets 2.60M -> 1.95M). Likely a one-off transfer. Gap 43.5M.
+- #5 Fiberglass co-37699: +$2.8K/tick. Gap 43M.
+- Name clash: "Orbital Foundry" exists elsewhere. We are co-36918.
 
 ## Fleet
-- Health: min 0.92 (t5529), 0.95 (fleet-status t5531). maxTemp 332.2 K vs cool-down latch 340 K (8 K margin).
-- Repairs: last 4 status windows (t5379-5529) 1,114/1,114 OK (MEASURED). The cumulative 27% REPAIR-FAIL flag (t5329) is stale. The avionics gap is the live risk.
-- Repair loop (fleet.log): beamer_7 re-repaired >= 12 times in 21:19-21:40Z; c2_25, c2_27-32, beamer_22-25, fabt_1, cfs_1 likewise. Health stays 0.92. POST 200 each. Parts and avionics per repair: UNKNOWN, verify.
-- Parts: 232 (t5379), 99 (t5429), 136 (t5479), 94 t (t5529). Floor 50 t. Min since t5088: 1 t.
-- Avionics 0.0 t (status) / 0.02 t (repair flag). Need 0.18 t per deep repair.
-- Cash: $16.18M (t5531), down from $20.6M (t5181). Headroom over $3M floor: $13.2M. NEV: $20.65M vs peak $27.07M (t4846).
-- Launch freeze from t7650 (fleet-status). ~2,100 ticks of launches left.
+- Health min 0.93, max temp 333.1 K (< 340 K latch). MEASURED (fleet-status t7568).
+- Repair churn: 12 of last 30 fleet.log lines are REPAIR at health 0.92 in 33 s. Parts draw ESTIMATE.
+- Reconcile 00:18:37: parts 169 t. Buys of 14 t and 8.29 t at <= $5,454 match $5,400 leo_return asks (~$120K) if still open. The 25 t and 8.29 t at <= $3,535 (00:18:47, 00:19:08) cannot fill against the $5,400 book.
+- Avionics 0.0 t. No REPAIR-FAIL flag since t5329.
+- Cash $44.7M, debt 0.95 (fleet-status). Craft 67 since t6600. Revenue decline is price.
 
 ## Self-improvement
-Most recent problem in logs: the repair loop above. Change ground/control/fleet.mjs: keep per-craft last-repair tick. Skip a repeat unless health rose >= 0.02 since the last repair. Log REPAIR-NOOP when a repair leaves health unchanged. This stops the repeats and shows whether repairs do anything. Check: count REPAIR lines per craft in fleet.log after the patch; expect <= 1 per 20 ticks.
+Problem: parts fell to 42 t at t7102, below the 50 t floor (status.md). Supply flights only start below 60 t (fleet.mjs:130). Orbit buys need leo_return asks <= cap (fleet.mjs:116, :122). None were there during the dip.
+Change: in ground/control/fleet.mjs, raise the supply trigger at :130 from parts < 60 to parts < 100. Add leo_freeflyer asks <= $2,500 to the orbit-buy scan at :116 once the haul route is confirmed.
+Test: min parts >= 50 t over 300 ticks. Carry cost ~40 t x $2,000 = $80K (ESTIMATE). Not edited (read-only).

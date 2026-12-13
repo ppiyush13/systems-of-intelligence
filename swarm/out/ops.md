@@ -1,184 +1,197 @@
-# Ops audit: LEO fleet economics (co-36918)
+# Ops audit: LEO fleet economics (worker: ops, rerun)
 
-**Bottom line**
-1. Compute revenue is pinned at the downlink cap, not by the sats: ~125 PFLOP/tick × $80.8 = $10.1K/tick, while 26 two-cluster sats have 234 PFLOP nominal. About $7.3K/tick (≈49% of gross fleet revenue) is stranded behind the pass bandwidth.
-2. Thermal and repair duty losses are real on paper (v4 replay: 10.9–13.0% of compute duty) but cost $0 today because the cap binds. Power ratio is 1.000 in every sample; the "3-tick hot cycle" is not in the telemetry. Fix the cap before tuning the duty curves.
-3. At the current macro curve, a new compute sat earns $0/tick until the cap is lifted (then ~$560–650/tick net), and a new beamer earns ~$192/tick net. Beamers still pay back; the $486K compute unit stops paying back at t≈9,200–9,330 only if the cap is lifted. Beamers stop paying back at t≈8,050 (≈7,935 with O&M).
-4. Repairs burn ~19.5 t parts per 100 ticks (≈$0.7K/tick at Earth buy price, ≈4.7% of gross revenue). Avionics is at 0.00–0.02 t in stock and only 1.9 t has ever gone into repairs. Parts reads 168–320 t in the depot, but a repair at leo_return saw 0.12 t against a 0.5 t requirement (t4488–4494).
-5. NEV tracks cash 1:1. The non-cash part (NEV − cash) is ~$7.5–8.0M for 46–48 sats plus depot. No cash-to-asset conversion raises NEV by itself: each deployed sat costs ~$375K of NEV (−$486K cash, +~$110K appraised, ESTIMATE).
+Bottom line
+1. Revenue is falling because prices are falling, not because hardware is failing. Last 100 ticks (t7131-7231, MEASURED): compute $21.5K/tick = **$523 per compute sat-tick**, beamers $6.2K/tick = **$260 per beamer-tick**. Clearing prices fell to $80.6/PFLOP and $168/MWh at t7223 (MEASURED, GET /v1/market/macro) as rival supply grew (compute world supply 806 -> 1205, beamed 137 -> 422, t6770 -> t7223).
+2. Compute v5 gives up ~15% of raw output to duty limits (7% thermal ramp at 326 K, 8.5% health cap at 0.96). Because the dish caps the total, about half of that is absorbed today (ESTIMATE). Moving the thermal ramp to 335 K and dropping the health cap is worth **+18 PFLOP/tick, about +$1.2K/tick** (ESTIMATE). Beamers lose nothing (bus 294 K, health >= 0.92). Power ratio < 1 occurred on 0% of assembly-ticks.
+3. Parts burn is **109-118 t per 100 ticks** (MEASURED, repair receipts), set by erosion of 0.34% health per craft-tick on every craft. Depot stock is 64-188 t and fell to 42 t at t7102. Depot metals are 315 t and silicon is 0, so the fabricator route looks idle (MEASURED, fleet-state inventory). Avionics stock is 0.005 t, which blocks deep repairs, though none were needed in the last 1000 ticks.
+4. At t7223 the marginal net of one more unit is **$170/tick for a beamer** (at $482K measured all-in cost) and **$115/tick for a compute sat if the dish cap binds** or $448/tick if it does not (ESTIMATE). With flat rivals, a beamer's NEV payback runs out at tick ~8,200-8,800 (launch later than that does not pay back); a compute sat with the cap binding already fails. Both never pay back if rivals keep adding supply at the observed rate (+0.85 PFLOP-tick/tick, +0.63 MWh/tick).
+5. NEV = **$49.16M** (MEASURED, public leaderboard, fetched at ~t7265) = cash $38.47M + physical off-Earth assets $10.23M (67 craft, ~$153K each, ESTIMATE) + depot and other ~$0.46M (ESTIMATE). Cash-to-asset conversion lowers NEV on day one by ~$330-400K per unit. No conversion raises NEV by itself; only revenue does (MEASURED: +$26K/tick, t7322-7362).
 
-Scope: DB snapshot exported at t4766 (live DB continues); macro curves from /v1/market/macro at t4761 (same session as /v1/health, tick 4761); fleet.log timestamps mapped to ticks at 2.5 s/tick, which runs to est. t4844. Fleet composition is 26 compute + 20 beamers + 1 relay = 47 at t4766, not the 26 + 14 in the brief.
+Snapshot and corrections
+- Telemetry snapshot: DB tick **7231** (`runtime/local/state.db`, telemetry_pulse, latest row per tick). Leaderboard fetch: ~t7265 (interpolated from status.md, which has NEV 48.74M at t7252 and 49.86M at t7302). Depot inventory: fleet-state.json at t7362 (the DB had advanced to t7381 when I checked).
+- **Fleet counts in the brief are stale.** Live at t7231: 41 compute (40 c2 + cfs_1), 24 beamers, relay_1, fabt_1, and rtn_capsule_2 at earth_baikonur (68 assemblies). The brief's "26 compute, 14 beamers" and "40 sats" do not match.
+- **Compute controller is v5, not v4.** `fleet.mjs` reconcile uploads `compute_sat_v5.py` and `beamer_sat_v5.py`. The repo's `compute_sat_v4.py` and `beamer_sat.py` are not what is flown. Parameters below are for v5.
+- The earlier ops.md (t6806) said parts burn was 186 t/100 ticks and that repairs were 523 per 100 ticks. Those numbers do not reproduce: receipts show 309 repairs and 109 t in the last 100 ticks (t7131-7231). The erosion rate is steady at 0.34%/tick (MEASURED), so the earlier figures are superseded.
+- Earlier NEV of $37.64M (t6806) is superseded by $49.16M.
 
-Tags: **[M: source]** = measured from the named file/command; **[E]** = estimate. Scripts: `swarm/out/ops_scripts/` (run with `python3 -I`; they read `/tmp/ops_work/*.tsv`, produced by the sqlite export commands in section 0).
+Scripts and intermediates: `swarm/out/ops_t7231/`. Run `extract.py` first (writes `/tmp/w_ops/pulse_ticks.csv`), then the others. The `repairs.py` and `flows.py` scripts read the receipt dumps (`repair_receipts.txt`, `all_ev.txt`). The `status_price.tsv` file comes from `grep -o 'STATUS {.*}' runtime/ops/fleet.log | sed 's/^STATUS //' | jq -r '[.tick,.price,.worldSupply] | @tsv'`.
 
 ---
 
-## 0. Data and method
+## Q1. Revenue per unit, and the trend (MEASURED, `windows.py`, `implied.py`)
 
-- `runtime/local/state.db` is `packets` (no `telemetry_pulse` table). `kind='telemetry_pulse'`, payload `.data` has cumulative `cash`, `orbital_compute_revenue_usd`, `beamed_power_revenue_usd`, `credit_debt`, and `assemblies[]` with `label, health, bus_temp_k, power_ratio, battery_kwh, fuel_t, in_transit, link_tier`. [M: `sqlite3 -readonly ... kind='telemetry_pulse'`]
-- Revenue fields are cumulative; per-tick = first difference. No negative revenue diffs in 4,766 ticks. Cash does go down (350 ticks), as expected. [M: `econ.py`]
-- Pulses cover ticks 1–4766 (4,914 rows; 151 duplicate ticks, deduped keep-last). [M]
-- Compute = labels `c2_*`, `cfs_1`; beamer = `beamer_*` (incl. `beamer_meo1`); relay = `relay_1`. [M: per-tick counts at t4766: C 26, B 20, R 1]
-- `/v1/market/macro` at t4761: `orbital_compute` clearing $80.78, world supply 1,107.6 PFLOP-tick, demand capacity (Q_cap) 107.85; `beamed_energy` $132.33, supply 552.6 MWh, Q_cap 136.7. Price formula check: 620/(1+0.65×1107.6/107.85) = 80.78 ✓. [M: `curl .../v1/market/macro`]
+Revenue fields are cumulative, so per-tick revenue is a difference. There are 7,415 pulse rows over 7,231 distinct ticks. The latest row per tick is used. The series is contiguous and has no negative deltas, so no rollback fixes were needed in this window.
 
-## 1. Revenue per sat and per beamer (Q1)
+| Window (ticks) | Compute sats (avg) | Beamers (avg) | Compute $/tick | $/compute sat-tick | Beam $/tick | $/beamer-tick |
+|---|---|---|---|---|---|---|
+| last 100 (7131-7231) | 41.0 | 24.0 | 21,456 | **523** | 6,231 | **260** |
+| last 300 (6931-7231) | 41.0 | 24.0 | 22,482 | 548 | 7,040 | 293 |
+| last 1000 (6231-7231) | 37.3 | 20.2 | 25,662 | 688 | 7,360 | 364 |
 
-| Window (ticks) | Orbital rev/tick | Beamer rev/tick | Avg C | Avg B | Rev/compute sat/tick | Rev/beamer/tick | First half → second half (C / B) |
-|---|---|---|---|---|---|---|---|
-| last 100 (4667–4766) | $10,951 | $3,937 | 26.0 | 19.2 | **$421** | **$205** | 422 → 420 / 209 → 201 |
-| last 300 (4467–4766) | $11,060 | $4,119 | 26.0 | 19.1 | **$425** | **$216** | 428 → 423 / 221 → 212 |
-| last 1000 (3767–4766) | $12,031 | $4,101 | 26.0 | 16.1 | **$463** | **$255** | 505 → 420 / 302 → 219 |
+Trend, 100-tick blocks (MEASURED):
 
-[M: `econ.py`]
-
-Trend:
-- Per-sat revenue has fallen ~17% since t3767 (505 → 420). The fleet is fixed at 26 sats, so the drop is price-driven. Revenue ≈ price × ~125–135 PFLOP delivered. STATUS price fell $265 (t2650) → $187 (t2900) → $145 (t3500) → $103 (t4100) → $80–84 (t4400–4750). [M: `status.jsonl` parsed from `fleet.log` STATUS lines]
-- Beamer revenue per unit is down ~30% over the last 1000 ticks (302 → 219 per half-window). Beamer output is steady at ~1.51 MWh/unit/tick [E: $3,994 / $132.33 / 20 units]. The drop is price: beamed energy $132 now vs $366 (t3110) and $427 (t2754) per decisions F4/F1.
-- Compute output is flat at 125–135 PFLOP/tick (see §2). Revenue regimes in the last 100 ticks: 71% at base (~$10.0K, 125 PFLOP at current price), 24% bursts (~$13.0K, ~160 PFLOP), 5% low (~$9.2K, ~115 PFLOP). [M: per-tick diffs; PFLOP = diff / price, price interpolated, E]
-
-## 2. Output losses (Q2)
-
-### 2a. Measured (telemetry, C = 26 compute sats, B = 20 beamers)
-
-| Metric | C last 100 | C last 300 | C last 1000 | B last 1000 |
-|---|---|---|---|---|
-| sat-ticks sampled | 2,600 | 7,800 | 26,000 | 16,066 |
-| mean power_ratio | 1.000 | 1.000 | 1.000 | 1.000 |
-| sat-ticks with power_ratio < 1 | 0% | 0% | 0% | 0% |
-| mean bus temp (K) | 327.2 | 326.7 | 326.3 | 293.1 |
-| p90 bus temp (K) | 333.5 | 333.2 | 333.3 | 294.9 |
-| max bus temp (K) | 334.5 | 334.5 | 335.1 | 438.7 (old `beamer_sat_1`, t1738–1829) |
-| share > 331 K (v4 ramp start) | 22% | 17% | 17% | 0% |
-| share > 335 K (ICD junction derate start) | 0% | 0% | ~0% | 0% |
-| share > 346 K (v4 hard stop) | 0% | 0% | 0% | 0% |
-| health < 0.96 (v4 repair duty cap) | 6% | 27% | 28% | 34% |
-| battery_kwh < 60 | 0% | 0% | 0% | n/a (960 kWh) |
-
-[M: `thermal.py`; `beamer_sat_1` event: `asm_raw.tsv` rows t1738–1829]
-
-- **3-tick cycle is not present.** Per-assembly mean temperature by tick mod 3: median amplitude 0.17 K, max 0.41 K across 26 sats. Pooled means: 326.3 / 326.3 / 326.3 K. Revenue autocorrelation: lag-3 0.968 vs lag-1 0.968; regimes persist in runs of 3–15 ticks. The "every third tick hot" claim in `compute_sat_v4.py` header is not visible in the telemetry. [M: `cyc.py`]
-- **Eclipse/pass losses are not visible** in the telemetry: power_ratio is 1.000 everywhere and battery never falls below 60 kWh. Eclipse loss measured: 0. [M]
-
-### 2b. Replay of the v4 duty logic on measured temps and health [E]
-
-Replaying `compute_sat_v4.py` step_site per assembly (3-tick rolling max, 331 K ramp, 346 K / 356 K stop, 0.8 duty cap when health < 0.96, battery never binding):
-
-| Window | Thermal ramp loss (v4, 331 K) | Repair duty-cap loss (health < 0.96 → 0.8) | Combined v4 duty loss | ICD junction factor loss |
-|---|---|---|---|---|
-| last 100 | 9.8% | 1.1% | 10.9% | 0% |
-| last 300 | 7.5% | 5.3% | 12.9% | 0% |
-| last 1000 | 7.5% | 5.6% | 13.0% | 0% |
-
-[M inputs: `asm_raw.tsv`; E: the duty is applied to compute output. Unverified: `ACTIONS_REF.md` defines `set_policy.duty_cycle` only as 0–1.5; `PHYSICS_SPEC §5` defines compute output via a temperature junction factor (1.0 up to 335 K), not via duty. Whether the server multiplies compute output by duty is not in any ICD. This is the first thing to settle.]
-
-### 2c. Why the losses cost $0 today: the downlink cap binds
-
-- Compute output per ICD: min(raw, pass_bandwidth/1200) per PFLOP. 150 Mbps pass / 1200 = **125 PFLOP/tick**. [M: `PHYSICS_SPEC §5`]
-- At t4761, orbital revenue = $10,097 = 125.0 × $80.78. [M: `tick_d.tsv`, macro]
-- Raw nominal: 26 sats × 2 clusters × 4.5 PFLOP = **234 PFLOP**. Stranded above the cap: **109 PFLOP** = 47% of raw.
-- Even after the v4 loss (×0.87), raw is ~204 PFLOP > 125. So no temperature or duty loss reduces revenue. [E]
-- Exact value of lifting the cap to raw: +$7.3K/tick (price feedback included, ΔP from the macro curve). [E: `(234 × P(Q+109)) − 125 × P(Q)`, P(Q+109)=$74.9 → $17.4K vs $10.1K]
-- Relay-boosted cap (ICD ×1.35 = 168.75 PFLOP): +$3.1K/tick at current curve [E]. The 13.0K bursts (~160 PFLOP) match this regime, but bursts also appear before relay_1 existed (37 of 91 pre-t4691 ticks above $11.5K). Relay_1's effect is not isolated by this data. [M: `tick_d.tsv`, relay_1 first tick 4691 in pulses]
-
-### 2d. Proposed parameter changes (expected gains are upper bounds, valid only when cap > raw after the change)
-
-| # | File / lines | Change | Expected gain | Gain today |
-|---|---|---|---|---|
-| P1 | `compute_sat_v4.py` L33–35 (`th > 331` ramp), L35 slope `0.8/13` | Start ramp at 335 K (ICD junction start) and use the ICD slope (1.0 over 50 K, 335→385). | +7.5–9.8% of raw ≈ +17.6 PFLOP ≈ **+$1.4K/tick** when cap ≥ 234 | $0 |
-| P2 | `compute_sat_v4.py` L43–49 (repair duty cap 0.8, 0.45 on battery < 60%) | Cap duty only when `battery_kwh < 30` (repair needs 5.2 kWh per +8%; battery has been ≥ 60 kWh in all 26k sat-ticks). | +5.6% of raw ≈ +13 PFLOP ≈ **+$1.0K/tick** when cap ≥ 234 | $0 |
-| P3 | `compute_sat_v4.py` L26–31 (rolling max of last 3 temps) | Use current `bus_temp_k` only, since the 3-tick cycle is absent. Single-tick ramp loss is 2.5–3.3% vs 7.5–9.8% rolling. | +5–6 raw points ≈ **+$0.4–0.6K/tick** when cap ≥ 234 | $0 |
-| P4 | `beamer_sat.py` L27–34 (335/345 K ramp) | No change. Beamers run at 293 K; thresholds never reached; loss 0. | 0 | 0 |
-| P5 | Pass bandwidth (not a file): a second comms relay, or confirm relay_1 is boosting passes | Lift cap from 125 toward 168.75 (ICD ×1.35) or to raw 234. Relay kit ~$65K (decisions F6). | +$3.1K/tick (×1.35) up to +$7.3K/tick (to raw) | up to +$3.1K/tick |
-
-Priority: P5 first. Parameter changes P1–P3 are worth $0 until the cap exceeds ~204 PFLOP. A relay at ~$65K against +$3.1K/tick pays back in ~21 ticks [E]. Whether relay_1 is already giving the boost is unresolved (see §6).
-
-Also: 27% of compute sat-ticks sit below 0.96 health; repair receipts are absent in t4100–4299 despite this, so either repairs run onboard without receipts or they are blocked. Not resolved here.
-
-## 3. Parts and avionics burn (Q3)
-
-Repair receipts parsed from `action_receipt` (`robotic repair restored asm-X to 100% (+8%, 5.2 kWh, Xt parts)`): 1,076 receipts, t1463–4680, matching the 1,076 `REPAIR` lines in `fleet.log`. [M: `repairs.py`]
-
-| Ticks | Repairs | Parts consumed (t) | kWh | Avionics (t) |
-|---|---|---|---|---|
-| 3800–3899 | 90 | 31.85 | 468 | 0 |
-| 3900–3999 | 49 | 17.43 | 255 | 0 |
-| 4000–4099 | 40 | 14.18 | 208 | 0 |
-| 4100–4299 | 0 | 0 | 0 | 0 |
-| 4300–4399 | 104 | 38.70 | 570 | 0 |
-| 4400–4499 | 162 | 55.14 | 875 | 0 |
-| 4500–4599 | 48 | 16.61 | 250 | 0 |
-| 4600–4680 | 12 | 4.29 | 62 | 0 |
-| **3766–4680 total** | **505** | **178.2** | **2,688** | **0** |
-
-- Parts per repair: 0.353 t; per 100 ticks: **19.5 t** (over 914 ticks). Per sat: 0.42 t/100 ticks (46 sats).
-- Cost: $3,570/t buy (catalog `structural_parts`) → **$697/tick** fleet ≈ 4.7% of gross ~$14.9K/tick. Fabricator route (1.4 t metals + 0.3 t Si → 1.25 t parts; catalog $1,313/t, $1,800/t) ≈ $1.9K/t → ~$370/tick. [E]
-- Avionics: 1.86 t consumed by repairs in total (t2600–2799 only), ~$56K at $30,174/t. Avionics stock fell from 10.45 t (t3202) to 0.01 t (t3628) while repairs used 0 t, so the ~10 t drain was builds (kits), not repairs. [M: RECONCILE; E on attribution]
-- **Stock vs burn:** parts stock (RECONCILE) 305 t (t4268) → 320 (t4443) → 167 (t4675) → 239 (t4771). Repairs explain ~76 t of the 153 t fall (t4443–4675); the rest is builds (5 new sats at t4404). [E]
-- **Stock runway:** 244 t parts (t4844) ÷ 19.5 t/100 ticks ≈ 1,250 ticks with no inflow → run-out near t6,100 (E). Fabricator inflow (metals→parts) and no new builds would extend this; new builds would shorten it. The earlier run-out estimate (t5,450–6,260 from 305 t at 14–23 t/100) is the same order.
-- **Shortage:** 75 failed repair receipts in t4400–4499 and 80 in t2700–2799 with `requires 0.5t structural_parts (have 0.12t)` at leo_return. Pool-level stock shows 168+ t, so the parts are not at the repair node. [M: failure grouping of `action_receipt` ok:false since t2600]
-- 25 `meo_ring` repair failures (t4800s): no co-located fabricator at MEO. Beamer_meo1 cannot be repaired there. [M]
-- LOX failures at leo_return (t4700s, need 14–26 t): the MEO transfer's LOX is short. [M; out of scope but relevant to the MEO plan]
-
-## 4. Marginal economics at current macro curves (Q4)
-
-Inputs [M: macro t4761]: compute P = $80.78, dP/dQ = −$0.0634 per PFLOP of world supply; beamed P = $132.33, dP/dQ = −$0.1734 per MWh. Our delivered: ~134 PFLOP/tick (mean last 100 implied; E) and 30.18 MWh/tick (3,994 / 132.33; M). Per beamer: 1.509 MWh/tick [E].
-
-| Option | Gross $/tick | Price effect on existing fleet $/tick | **Net marginal $/tick** | Stops paying back (flat curve, 10,080 horizon) |
-|---|---|---|---|---|
-| None | 0 | 0 | **0** | n/a |
-| +1 compute sat, cap binding (today) | 0 | 0 | **$0** | never |
-| +1 compute sat, cap lifted, ICD 9.0 PFLOP | 727 | −76 (26 sats) | **651** | t ≈ 9,333 (9,321 w/ O&M $10/tick) |
-| +1 compute sat, cap lifted, v4-duty 7.8 PFLOP | 630 | −66 (26 sats) | **564** | t ≈ 9,218 (9,202 w/ O&M) |
-| +1 beamer (`power_beamer_sat`, $390K) | 200 | −7.9 (20 beamers) | **192** | **t ≈ 8,047** (7,935 w/ O&M $10/tick) |
-
-[M for prices/derivatives; E for the per-unit output and O&M. Payback stop tick = 10,080 − cost/net. Compute cost $486K, beamer $390K per brief.]
-
-- Cross-check: daemon STATUS at t4750 reports marginal $192.7 and payback 2,023.6 ticks (= $390K/$192.7). This matches §4's beamer row. [M: `fleet.log` STATUS]
-- Ranking at the margin today: beamer ($192/tick) > compute ($0 until cap lifts) > none.
-- Caveat: the flat-curve paybacks are optimistic. Q_cap grew 99.9 → 107.9 (t2650 → t4761; slope ≈0.0038/tick → ~128 at t10080), and world supply grew 1,067 → 1,108 PFLOP between t4650 and t4766 (~+0.37/tick). If that continues, the compute price falls to ~$37 by t10080, and the beamer stop tick moves earlier. [E: linear extrapolation]
-- Open question for the orchestrator: the decisions F4 rule ("beamers cap 8") would say hold at 20 beamers. The daemon logged "hold" at t4750 with payback 2,024 < 0.4 × ticks left. Which rule is live is not clear from the log. [M: decision strings]
-
-## 5. NEV accounting (Q5)
-
-Spec (`PHYSICS_SPEC §6`): NEV = liquid cash + escrowed cash + appraised active off-Earth infrastructure (×1.10 active; ×0.05 if health ≤ 5%) + active fleets, stowed kits, recovered boosters & secondary pads + conservative hub stockpiles − credit debt.
-
-Measured from fleet.log RECONCILE (52 rows; est. tick by timestamp at 2.5 s/tick) and cash/debt from pulses:
-
-| est. tick | NEV | cash (pulse) | NEV − cash | sats (nasm) | parts (t) |
+| Block | Compute $/tick | $/compute sat | Beam $/tick | $/beamer | Clearing price (compute / beam) |
 |---|---|---|---|---|---|
-| 3548 | 8,730,125 | 1,480,146 | 7,249,979 | 40 | 452 |
-| 4268 | 22,262,356 | 15,176,448 | 7,085,908 | 40 | 305 |
-| 4308 | 22,685,110 | 15,465,344 | 7,219,766 | 41 | 305 |
-| 4443 | 22,896,620 | 15,154,658 | 7,741,962 | 46 | 320 |
-| 4675 | 26,405,600 | 18,906,067 | 7,499,533 | 46 | 167 |
-| 4844 | 27,068,258 | 19,023,400* | ~8,044,858 | 48 | 244 |
+| t6531-6631 | 31,381 | 765 | 10,927 | 513 | ~$129 / ~$389 (t6470) |
+| t6831-6931 | 26,024 | 635 | 8,919 | 372 | ~$105 / ~$299 |
+| t7031-7131 | 22,065 | 538 | 7,242 | 302 | ~$85 / ~$250 |
+| t7131-7231 | 21,456 | 523 | 6,231 | 260 | $80.6 / $168.1 (t7223) |
 
-*Cash after t4766 is the snapshot value; not used for conclusions. [M: `nev.py`]
+- Output per compute sat is stable. Implied output is ~263 PFLOP/tick over the last 100 ticks, about 6.4 per sat (ESTIMATE = revenue / price). Beamers run ~1.39 MWh/tick each (ESTIMATE = $5.6K/tick / $168).
+- The decline is price. Compute revenue per sat fell 32% while the price fell 37%.
+- Price drivers: world supply went 806 -> 1205 PFLOP-tick (t6770 -> t7223) and 137 -> 422 MWh (same span). Our fleet's share is now about 22% of compute supply and 8% of beam supply (ESTIMATE).
+- Demand capacity (Q_cap) matches `90 + 38*t/10080` for compute and `115 + 46*t/10080` for beamed energy. Both are consistent with the live `demand_capacity` values (117.09, 147.96 at t7223).
 
-Findings:
-- **NEV moves 1:1 with cash.** From t3548 to t4268 cash rose $13.7M and NEV rose $13.5M; NEV − cash stayed flat at $7.1M (the NEV−cash column moves within ±$0.1M across these rows). [M]
-- **Sats count as ~$0.10M each** in the non-cash part. NEV − cash rose $0.52M for +5 sats at t4308→4443 (≈$104K/sat) and $0.54M for +5 at t3467→3548 (≈$108K/sat, incl. a small depot change). [M from deltas; E that 1.10× is included in these deltas]
-- Non-cash NEV at t4844 is ~$8.0M: 48 sats ≈ $5M at ~$100K each; depot (parts ~244 t, metals, avionics ~0) ≈ $0.5M at a 0.5× haircut [E]; the rest (~$2.5M) is unidentified (kits, boosters, pads, stockpiles per the spec). [E]
-- **Does any cash-to-asset conversion raise NEV by itself? No.**
-  - Deploying a sat: −$486K cash, +~$0.11M NEV (1.10× on ~$100K appraisal), so **−$375K NEV** at deploy. [E]
-  - Buying depot stock: pays ask (1.07× mid) and the stock is valued conservatively: NEV falls by at least the spread. [E]
-  - Credit draw/repay: neutral (cash and debt move together). Only interest costs NEV.
-  - Scrapping/selling non-export goods: 0.50× haircut → NEV falls. [spec §4 + §6]
-  - The only NEV-protecting mechanic is health: an active sat at ≤5% health drops from 1.10× to 0.05× — ~$105K NEV lost per sat. [M: spec §6]
-- Credit debt unit: the `credit_debt` field is in dollars through ~t3360 ($882K at t3360 → $176K at t3400) and then reads 0.51–0.62. Read as $M (≈$0.5–0.6M, consistent with ~$78/tick interest), or as residual. Either way ≤2.3% of NEV. Flagged, not resolved. [M]
-- "40 sats" in the brief is the count t3548–4268. Now 47 (26 C, 20 B, 1 relay) at t4766, 48 at ~t4844.
+## Q2. Output lost to thermal, power, pass/eclipse, and repair duty
 
-## 6. Open items (what would settle them)
+Method: per-assembly telemetry (`asm.py`, `duty_model.py`), last 300 ticks.
 
-1. **Does `duty_cycle` multiply compute output?** Not defined in ICDs. A single test set_policy would settle it, but that is a POST to /v1/company, which I may not do. Orchestrator decision.
-2. **Is relay_1 boosting passes?** Bursts pre-date relay_1. Compare orbital revenue with relay_1 in-tick vs not, once the link tier shows boost.
-3. **Where is the 168 t of depot parts?** Repairs at leo_return saw 0.12 t. Check whether the depot is at a different node.
-4. **NEV appraisal basis** for sats (per-sat ≈$95–100K, E) and for depot haircut. Not in PHYSICS_SPEC.
-5. **Credit debt units** (see §5).
-6. **Data freshness:** DB snapshot is t4766; the DB continues ingesting past 4777, so rerun `swarm/out/ops_scripts/` for current numbers.
+Measured per-assembly state (MEASURED, t6931-7231):
 
-## 7. Files
+| Item | Compute (41) | Beamers (24) |
+|---|---|---|
+| Bus temp mean / max | 317.3 K / 334.4 K | 294.1 K / 295.4 K |
+| Share of sat-ticks > 326 K (v5 ramp start) | 15.3% | 0% |
+| Share of sat-ticks > 335 K (physics junction derate start) | 0.0% | 0% |
+| Health mean; share < 0.96 (v5 repair duty cap) | 0.960; **42.7%** | 0.960; 42.9% (beamer cap is 0.90, never binding) |
+| Erosion per craft-tick (health lost, non-repair) | **0.339%** | **0.342%** |
+| Power ratio < 1 | **0%** (min 1.0) | 0% |
+| Battery mean; share < 16 kWh (repair minimum) | 129.0 kWh (cap 130); 0% | 960 kWh; 0% |
 
-- Report: `swarm/out/ops.md` (this file)
-- Scripts: `swarm/out/ops_scripts/{econ,thermal,duty,cyc,repairs,nev}.py` (read `/tmp/ops_work/*.tsv`, created by `sqlite3 -readonly` export of `packets` kind `telemetry_pulse`, `action_receipt`; regenerate first)
-- No existing files edited. No POSTs; GETs only: `/v1/health`, `/v1/market/macro`.
+Modelled duty losses, v5 logic applied to each sat-tick (`duty_model.py`, ESTIMATE):
+
+| Loss source | Share of nominal raw (9 PFLOP per c2 sat) |
+|---|---|
+| Thermal ramp (duty 1.0 at 326 K, falling to 0.15 at 338 K; cool latch at 340 K) | 6.9% |
+| Health cap (`health < 0.96 -> duty <= 0.8`) | 8.5% |
+| **Total modelled compute duty loss** | **15.4%** (raw mean 258 PFLOP vs 368 nominal across 41 craft) |
+| Beamers | 0% |
+
+Why it is only partly visible in revenue: the dish caps total downlink at **250 PFLOP** (300 Mbps / 1200 kbps per PFLOP, PHYSICS_SPEC §5, F9). Raw output sits above that cap, so the cap absorbs part of the duty loss.
+
+- On the ticks where revenue is ~$20K/tick (about 2 of 3 ticks), implied output is 250 PFLOP. The cap binds.
+- On the ticks where revenue is ~$24.5K/tick, implied output is ~304 PFLOP. The 1.35x relay boost (cap 337) likely applies here.
+- Relay evidence: relay_1 first appears at t4691. Revenue steps up from $10.5K to $13.6K/tick at t4699 and stays flat for 4 ticks (MEASURED). That is consistent with the boost lifting a 125 PFLOP cap to ~169 at ~$82/PFLOP.
+- Since then the boost shows on an irregular share of ticks: 15-35% of ticks in the last 300 (MEASURED via 110%-of-median spike rule). I could not identify what gates it (ESTIMATE: relay line-of-sight or pass geometry). Hypothesis, not confirmed.
+- Model check: modelled mean output 245 PFLOP vs implied 258 PFLOP (implied uses the window-average price, ~$87) and 279 (using the current $80.6). The model is within ~5-12%. Treat the gains below as ESTIMATE.
+
+3-tick cycle: revenue by `t mod 3` over the last 300 ticks is 22,450 / 22,568 / 22,429 $/tick (MEASURED), i.e. no phase effect. The irregular spikes are not a fixed 3-tick cycle. v5's "hottest of last 3 ticks" rule is in the model but I did not isolate its cost.
+
+Eclipse: power ratio never fell below 1 and batteries are full, so eclipse costs nothing measurable now (MEASURED).
+
+Repair duty limits: the v5 battery gate (`bp < 0.6 -> duty <= 0.45`) never fires because batteries are full. The health cap (`health < 0.96 -> duty <= 0.8`) fires on 43% of compute sat-ticks and is the largest duty loss.
+
+**Proposed parameter changes** (`ground/flight/onboard/compute_sat_v5.py`, applied by site-autonomy upload, $0 capex):
+
+| # | Change | Expected gain (model, ESTIMATE) | Risk and check |
+|---|---|---|---|
+| A | Thermal ramp: `if th > 326.0` -> `if th > 335.0` (`duty = 1 - (th-335)/12*0.85`). Keep the 340 K latch and 328 K reset. | +17 PFLOP/tick, +7.0% -> **+$1.1K/tick** after price effect | PHYSICS_SPEC §5: clusters are full-rate to 335 K and derate linearly above it, so this matches the physics. Watch max bus temp; latch still shuts off above 340 K. |
+| B | Delete `if hl < 0.96: duty = min(duty, 0.8)`. Keep the battery gate (`battery_kwh < 40 -> duty <= 0.45`) and the deeper health gates (`< 0.6`, `< 0.4`). | +7 PFLOP/tick, +2.9% -> **+$0.46K/tick** | Erosion is not thermal (beamers at 294 K erode at the same 0.34%/tick as compute at 317 K), so less duty should not add erosion. Check the 0.34% erosion rate after the change. |
+| A+B | Both | +18 PFLOP/tick, +7.4% -> **+$1.2K/tick**; about $3.4M over the 2,849 remaining ticks, if the cap and boost pattern hold | Test for 30 ticks before the rest of the fleet. Roll back if any sat exceeds 340 K or drops below 0.90 health faster than now. |
+| C | Beamer v5: no change | 0 (no duty loss measured) | none |
+| D | Repair threshold (0.93 in `fleet.mjs`, 0.96 in v5) | **0 on parts** (burn is erosion-set, see Q3) | none |
+
+Also: `fleet.mjs` assumes 5.6 PFLOP per compute sat (`UNIT_PFLOP`) and 1.5 MWh per beamer (`UNIT_MWH`). Measured values are ~6.4 PFLOP and ~1.39 MWh. Update both constants.
+
+## Q3. Parts and avionics burn vs stock (MEASURED unless marked)
+
+Repair receipts (`action_receipt`, "robotic repair restored ... Nt parts", `repairs.py`):
+
+| Window | Repairs | Parts burned | t / 100 ticks | Parts bought (fills, $) | Lifter scrap inflow (t) |
+|---|---|---|---|---|---|
+| last 100 (7131-7231) | 309 | 109.1 t | **109** | 0 | 27.9 (2 lifters) |
+| last 300 (6931-7231) | 992 | 354.0 t | **118** | 88.0 t ($323.8K) | 55.3 (4 lifters) |
+| last 1000 (6231-7231) | 2,909 | 1,042 t | **104** | 341.4 t ($1.31M) | 481 (34 lifters) |
+
+- Each repair restores +8.0% health, costing 5.2 kWh and 0.35-0.37 t of parts. Parts per 100% health are 4.46 t (MEASURED across 2,909 repairs). Early repairs (t<3000) were deeper (+18%, 0.89 t).
+- **Erosion explains the burn:** 0.342% per craft-tick x 4.46 t per 100% x 67 craft = **102 t per 100 ticks** (ESTIMATE), matching the receipts. The repair threshold does not change this. Parts per repair (0.36 t) are set by damage taken.
+- Parts cash cost: buys cost $108K per 100 ticks (last 300 ticks) = **~$1.1K/tick cash** (MEASURED fills). The earlier ops figure of $10.5K/tick assumed 186 t/100 ticks at spot and is superseded.
+- Stock (MEASURED): `resources/status.md` 421 t (t6602) -> 42 t (t7102) -> 64 t (t7252). `fleet-state.json` inventory 188 t at t7362.
+- **Unexplained inflow:** stock change (-43 t, t6952-7252) minus known inflows (88 t bought + 55 t scrap) plus burn (354 t) leaves ~+168 t per 300 ticks with no receipt (ESTIMATE, from status snapshots that may lag by up to 40 ticks). Possible source: fabricator at cfs_1 (no receipt was found), or snapshot lag. Unresolved.
+- **Idle metals:** depot inventory at t7362 holds **315 t of metals and 0 silicon** (MEASURED, fleet-state inv). The fabricator recipe (1.4 t metals + 0.3 t Si -> 1.25 t parts, `resources/decisions.md` F6) needs silicon, so it is probably idle. At 1.1 t/tick burn, 315 t of metals converts to ~280 t of parts, about 250 ticks of runway (ESTIMATE). Buying ~0.24 t silicon per t of parts (~$3.2K/t, prior-run price) costs ~$780 per t of output.
+- Scrapped lifters return ~14.2 t of parts each (MEASURED, 35 lifters since t6231).
+
+Avionics (MEASURED):
+- Stock 0.005 t (fleet-state, t7362). No avionics purchases in the fills since t6231.
+- Deep repairs need 0.31 t avionics. Zero avionics-shortage receipts in the last 1000 ticks. The all-time count of 916 failures comes from the period before t5092.
+- Avionics price was $32,400/t in the prior run. Not re-measured here.
+
+## Q4. Marginal revenue of one more unit (MEASURED macro at t7223, ESTIMATE on output)
+
+Macro: `P(Q) = B / (1 + 0.65 Q / Q_cap)`. Compute: B $620, Q_world 1205.4, Q_cap 117.1, P **$80.69**. Beamed: B $480, Q_world 422.3, Q_cap 148.0, P **$168.11** (MEASURED, GET /v1/market/macro).
+
+Marginal net of one more unit at t7223 (`payback.py`):
+
+| | Compute, cap binds (u = 2.55 avg) | Compute, cap relieved (u = 7.65) | Beamer (u = 1.39 MWh) |
+|---|---|---|---|
+| Gross own output revenue | $206 | $617 | $234 |
+| Price hit on existing fleet (41 compute @263 PFLOP; 24 beamers @33 MWh) | -$39 | -$117 | -$12 |
+| Parts burn (0.0152 t/tick x $3,423/t fab route) | -$52 | -$52 | -$52 |
+| **Net $/tick** | **$115** | **$448** | **$170** (fab parts) / $139 (buy at $5,427/t) |
+
+- Compute u = 2.55 is the average of 0 on cap-bound ticks and 7.65 on boost ticks, assuming boost on 1/3 of ticks. The share is not measured (see Q2). If the boost is absent, the marginal sat adds **$0**.
+- The existing fleet in this table is 41 compute and 24 beamers. The brief's 26 and 14 do not match the live fleet.
+- Current daemon gates already block investment: beamer clearing price $168 < $250 gate; compute price $81 < $140 gate (`fleet.mjs` L143, L189).
+
+**Payback tick** (latest launch tick that still recovers cost by tick 10,080; price path from the Q_cap trend; `payback.py`):
+
+Two definitions: cash basis (cumulative net >= unit cost) and NEV basis (cumulative net >= cost minus the ~$153K appraisal the unit keeps at match end; see Q5).
+
+| Unit (cost basis) | Rivals flat (static) | Rivals grow at observed rate |
+|---|---|---|
+| Compute $486K (brief), cap relieved | cash 9,071; NEV 9,392 | cash 8,007; NEV 8,532 (+0.85 PFLOP-tick/tick) |
+| Compute $548K (measured all-in), cap relieved | cash 8,940; NEV 9,263 | cash 7,820; NEV 8,308 |
+| Compute, cap binds (u = 2.55) | cash: none; NEV 7,351 ($486K) / none ($548K) | none |
+| Beamer $390K (brief), fab parts | cash 7,885; NEV 8,761 | none |
+| Beamer $482K (measured all-in), fab parts | cash 7,348; NEV 8,237 | none |
+| Beamer $482K, buy parts at $5.4K/t | cash none; NEV 7,846 | none |
+
+- "Stops paying back" for each type is the tick in the table. Beyond it, a new unit does not recover its cost by the match end.
+- Compute stops paying now if the cap binds. Beamers stop paying around tick 8,200-8,800 with flat rivals, and at once if the observed beamed rival growth (+0.63 MWh/tick, t6770 -> t7223) continues.
+- The payback sensitivity to rivals is large. Beam price falls from $168 to ~$98 by t8000 and ~$65 by t9000 with rival growth of +0.63 MWh/tick (ESTIMATE from the Q_cap trend and observed supply).
+
+## Q5. NEV accounting (PHYSICS_SPEC §6)
+
+NEV = liquid cash + escrowed cash + appraised active off-Earth infrastructure (1.10x active; ≤5% health wrecks 0.05x) + active fleets, stowed kits, recovered boosters and secondary Earth pads + conservative hub stockpiles − credit debt.
+
+| Component | Value | Source |
+|---|---|---|
+| NEV (co-36918) | **$49.16M** | GET /v1/leaderboard, fetched ~t7265 |
+| Liquid cash | $38.47M at t7265 | telemetry_pulse `cash` |
+| Physical off-Earth assets (appraised) | $10.23M | leaderboard `physical_off_earth_assets_value` |
+| Credit debt | $0.91 (effectively 0) | telemetry_pulse `credit_debt` |
+| Residual: depot stock, kits, boosters, pads | **~$0.46M** (ESTIMATE) | 49.16 − 38.47 − 10.23 |
+
+Public leaderboard fields for cash, depot, pads and boosters are zeroed, so the split comes from our own telemetry. The 21 recovered boosters in the score are not valued publicly.
+
+**What counts for what:**
+- **Cash:** 1:1.
+- **Craft:** 67 off-Earth craft in the appraisal (41 compute incl. cfs_1, 24 beamers, relay_1, fabt_1). Regression of NEV minus cash on craft count and parts over 25 status points (t6196-7302, ESTIMATE): **~$153K per craft** and ~$2.2K per t of depot parts (weak fit, max residual $0.73M). The 40 c2 sats account for ~$6.1M of the $10.2M.
+- **Depot stock:** parts (64-188 t) and metals (315 t) sit in the conservative stockpile term. At $2.2K/t, parts are ~$0.15-0.4M. Metals are unvalued in public data, so the residual is not fully explained.
+- **Debt:** $0.91. The earlier "$2.33M" was repaid.
+
+**Does any cash-to-asset conversion raise NEV by itself?** No.
+- Buy a compute unit ($548K measured; $486K brief): NEV change at purchase = −cost + ~$153K appraisal = **−$395K** (measured) / **−$333K** (brief).
+- Buy a beamer ($482K measured; $390K brief): **−$329K** / **−$237K**.
+- Buy parts at $2.9-5.4K/t vs $2.2K/t conservative value: **−$0.7K to −$3.2K per t**.
+- Repairs consume parts: ~−$10K NEV per 100% health restored (4.46 t x $2.2K/t). Health above 5% is not discounted.
+- Scrapping a lifter into the depot is the only conversion that raises NEV with no cash outlay: +14.2 t of parts (~+$31K at $2.2K/t) plus metals. A transient lifter's own appraisal is ~0 (ESTIMATE).
+- NEV grows only through revenue: $50.22M (t7322) -> $51.27M (t7362), +$26K/tick (MEASURED, fleet-state `nevHist`).
+
+## Recommended actions (ordered)
+
+1. **Hold new units.** The daemon's own gates already agree (beam $168 < $250; compute $81 < $140). A new beamer at $482K has an NEV payback past tick ~8,200-8,800 even with flat rivals, and none if the observed beamed growth continues.
+2. **Upload compute v5 changes A+B** (thermal ramp 335 K; drop the 0.96 health cap). Expected +$1.2K/tick (ESTIMATE). Trial 30 ticks, check max bus temp and erosion, then keep or revert.
+3. **Parts:** confirm whether cfs_1's fabricator runs. It needs silicon; the depot shows 0 Si against 315 t of metals. Buy silicon or keep buying parts at <= $3K/t.
+4. **Avionics:** about 2 t (~$65K at the prior-run price) covers deep repairs. Optional, since none were needed recently.
+5. **Measure the cap question:** add per-sat output and a relay-boost flag to telemetry. This decides whether the next compute sat is worth $115/tick or $448/tick.
+
+## Limitations
+
+- Output in PFLOP/MWh is inferred (revenue / clearing price). Price history is every 50 ticks (STATUS lines), so per-tick values carry ±5-10% error.
+- The relay boost is inferred from the t4699 step and the spike pattern. Its gating is unknown.
+- Thermal and duty losses come from a model of v5 applied to telemetry (`duty_model.py`). It is calibrated to ~5-12% of implied output.
+- The parts reconciliation has ~168 t per 300 ticks unexplained. The erosion-based burn matches receipts, but the inflow side does not close.
+- Snapshot ticks differ: pulse 7231, leaderboard ~7265, fleet-state 7362. Revenue figures are from the 7231 snapshot. The NEV breakdown uses cash at 7265.
+- Appraisal basis is not specified in PHYSICS_SPEC §6. The $153K per craft figure is an empirical fit, not a formula.
+- Did not touch any /v1/company/* endpoint, token, or test stand. All market data is public GET (macro, leaderboard). Read-only on `runtime/local/state.db`.

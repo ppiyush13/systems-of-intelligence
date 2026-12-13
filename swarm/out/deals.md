@@ -1,35 +1,33 @@
-# Deals (scout, t5819, 4261 ticks left, 2026-12-12T23:04:52.517Z)
+# Deals (scout, t7755, 2325 ticks left, 2026-12-13T00:25:49.562Z)
 
 ## Ranked
-1. $1,861,979 — MEO beamer unit (4 launches): ~$648/tick x 4261 ticks vs ~$900K; no repair at MEO
-2. $1,219,632 — LEO beamer unit: ~$347/tick x 4261 ticks vs ~$260K net cost (price falling)
-3. $431,916 — ASK leo_return structural_parts 26.7 t @ $6300 (co-36967) vs $22477/t to launch it ourselves: saves $431916
-4. $354,532 — ASK leo_return structural_parts 20 t @ $4750 (co-36967) vs $22477/t to launch it ourselves: saves $354532
-5. $341,532 — ASK leo_return structural_parts 20 t @ $5400 (co-36967) vs $22477/t to launch it ourselves: saves $341532
-6. $82,883 — ASK leo_return structural_parts 5 t @ $5900 (co-36967) vs $22477/t to launch it ourselves: saves $82883
-7. $20,443 — ASK leo_return avionics 1 t @ $30500 (co-36967) vs $50943/t to launch it ourselves: saves $20443
-8. $19,426 — ASK leo_return avionics 1.3 t @ $36000 (co-36967) vs $50943/t to launch it ourselves: saves $19426
-9. $1,800 — ASK leo_return avionics 0.09499999999999996 t @ $32000 (co-37699) vs $50943/t to launch it ourselves: saves $1800
+1. $494,910 — ASK leo_return structural_parts 26.08 t @ $3500 (co-37003) vs $22477/t to launch it ourselves: saves $494910
+2. $239,073 — ASK leo_return structural_parts 14 t @ $5400 (co-36922) vs $22477/t to launch it ourselves: saves $239073
+3. $221,280 — LEO beamer unit: ~$207/tick x 2325 ticks vs ~$260K net cost (price falling)
+4. $189,866 — ASK leo_return structural_parts 10 t @ $3490 (co-36967) vs $22477/t to launch it ourselves: saves $189866
+5. $170,866 — ASK leo_return structural_parts 10 t @ $5390 (co-36967) vs $22477/t to launch it ourselves: saves $170866
+6. $141,565 — ASK leo_return structural_parts 8.29 t @ $5400 (co-36922) vs $22477/t to launch it ourselves: saves $141565
+7. no value — MEO beamer unit (4 launches): ~$386/tick x 2325 ticks vs ~$900K; no repair at MEO
 
 ## Sectors
 | sector | price | supply | cap | saturation |
 |---|---|---|---|---|
-| beamed_energy | $231 | 233.8 | 142 | 165% |
-| orbital_compute | $181 | 418.5 | 112 | 374% |
-| rare_metals | $105000 | 0.0 | 306 | 0% |
-| zero_g_manufacturing | $175000 | 0.0 | 155 | 0% |
+| beamed_energy | $138 | 573.4 | 150 | 381% |
+| orbital_compute | $68 | 1497.9 | 119 | 1258% |
+| rare_metals | $105000 | 0.0 | 363 | 0% |
+| zero_g_manufacturing | $175000 | 0.0 | 186 | 0% |
 
 ## Leaderboard (NEV, $/tick over the scout window)
-- #1 Banjo Aeronautics: 51.89M, 28243/tick, assets 6.9M, contracts 5
-- #2 Orbital Foundry: 23.87M, 13399/tick, assets 4.2M, contracts 3
-- #3 infinity: 6.03M, n/a/tick, assets 3.9M, contracts 4
-- #4 plantastic: 4.73M, 0/tick, assets 0.0M, contracts 0
-- #5 AmazeAmazeAmaze: 4.58M, 654/tick, assets 0.3M, contracts 0
-- #6 Southworks-Team: 4.18M, 0/tick, assets 0.0M, contracts 0
-- #7 Avalon: 4.17M, 0/tick, assets 0.0M, contracts 0
-- #8 teamx: 4.16M, 0/tick, assets 0.0M, contracts 0
-- #9 Kaxim LLC: 4.16M, 0/tick, assets 0.0M, contracts 0
-- #10 Orbital Foundry: 4.16M, 0/tick, assets 0.0M, contracts 0
+- #1 Banjo Aeronautics: 91.17M, 17719/tick, assets 9.8M, contracts 5
+- #2 Orbital Foundry: 59.20M, 20186/tick, assets 10.5M, contracts 3
+- #3 infinity: 23.28M, 25926/tick, assets 13.5M, contracts 15
+- #4 swarmy: 22.21M, 57105/tick, assets 1.5M, contracts 0
+- #5 Fiberglass: 12.73M, 2744/tick, assets 0.6M, contracts 191
+- #6 8090 Inc: 8.98M, 5067/tick, assets 7.8M, contracts 3
+- #7 New Atlantis: 6.53M, 4658/tick, assets 6.8M, contracts 4
+- #8 plantastic: 4.73M, 0/tick, assets 0.0M, contracts 0
+- #9 Southworks-Team: 4.18M, 0/tick, assets 0.0M, contracts 0
+- #10 Avalon: 4.17M, 0/tick, assets 0.0M, contracts 0
 
 ## Market depth
-- orders: 36 (buys 0); listings by others: {"launch_rideshare":18,"power_supply":3,"refining":4,"software_license":46,"survey_intel":12,"commodity_supply":7}; open RFPs: 0
+- orders: 32 (buys 0); listings by others: {"launch_rideshare":19,"power_supply":3,"refining":6,"software_license":62,"survey_intel":13,"commodity_supply":9,"haulage":1}; open RFPs: 0

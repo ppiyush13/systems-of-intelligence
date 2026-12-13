@@ -8,7 +8,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 390_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 13, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
+const CFG = { FLOOR: 3_000_000, ASSET_CREDIT: 130_000, BATCH: 3, FREEZE_TICK: 7650, UNIT_COST: 480_000, UNIT_PFLOP: 5.6, UNIT_MWH: 1.5, MAX_BEAMERS: 0, REPAIR_BELOW: 0.93, MATCH_TICKS: 10080,
   MAX_PAYBACK_FRAC: 0.25, KIT_BP: "power_beamer_sat", PROG: "beamer_sat_v5", PREFIX: "beamer" };
 const base = "https://space-race.durableintel.com";
 const tok = process.env.SPACERACE_API_TOKEN || execFileSync("security", ["find-generic-password", "-s", "spacerace-team", "-a", "Orbital Foundry", "-w"]).toString().trim();
@@ -140,7 +140,7 @@ async function logistics(tick, p, sats, minH) {
     await post(acts, `fleet-supply-${L}`); lastRecon = tick - 14;             // re-sync soon so the stage is scrapped and the cargo lands
   }
   const clusters = sats.filter((a) => a.node_id === "leo_return" && /^c2_/.test(a.label)).length * 2 + (sats.some((a) => a.label === "cfs_1") ? 1 : 0);
-  if (clusters + 6 <= 90 && (macro?.clearing_price_usd ?? 0) >= 140 && parts >= 60 && minH >= 0.9 && tick - lastRebuild >= 20 && tick < CFG.FREEZE_TICK && wx === "clear" && p.cash - 1_500_000 >= CFG.FLOOR && !campaign) {
+  if (clusters + 6 <= 0 && (macro?.clearing_price_usd ?? 0) >= 140 && parts >= 60 && minH >= 0.9 && tick - lastRebuild >= 20 && tick < CFG.FREEZE_TICK && wx === "clear" && p.cash - 1_500_000 >= CFG.FLOOR && !campaign) {
     lastRebuild = tick; st.c2Idx = Math.max(st.c2Idx ?? 27, 27); const idx = st.c2Idx; st.c2Idx += 3; save();
     log(`REBUILD compute batch c2_${idx}..${idx + 2}: clusters ${clusters}/90, parts ${parts.toFixed(0)} t, min health ${minH}, compute $${Math.round(macro?.clearing_price_usd ?? 0)}/PFLOP`);
     campaign = spawn("node", ["ground/ops/campaign.mjs", "compute_sat_2c", "compute_sat_v5", "c2", String(idx), "3"], { stdio: ["ignore", fs.openSync("runtime/ops/fleet.log", "a"), fs.openSync("runtime/ops/fleet.log", "a")] });
@@ -186,7 +186,7 @@ async function step() {
     marginal = CFG.UNIT_MWH * Pb * (1 + dPb) + beamers * CFG.UNIT_MWH * Pb * dPb;
     payback = marginal > 0 ? CFG.UNIT_COST / marginal : Infinity;
     // NEV rule (t4340): a unit is worth building if revenue to match end covers 2x its net cost (cost minus the ~1.1x appraised asset it leaves in NEV).
-    const investable = marginal * left > 2 * (CFG.UNIT_COST - CFG.ASSET_CREDIT) && beamers + CFG.BATCH <= CFG.MAX_BEAMERS && tick < CFG.FREEZE_TICK && Pb >= 180 && (st.inv?.structural_parts ?? 0) >= 60;  // t5310: beam price back to $299 after rival fleets died
+    const investable = marginal * left > 2 * (CFG.UNIT_COST - CFG.ASSET_CREDIT) && beamers + CFG.BATCH <= CFG.MAX_BEAMERS && tick < CFG.FREEZE_TICK && Pb >= 250 && (st.inv?.structural_parts ?? 0) >= 60;  // t5310: beam price back to $299 after rival fleets died
     const wx = p.home_weather?.clearance;
     if (investable && !campaign && p.cash - CFG.UNIT_COST * CFG.BATCH >= CFG.FLOOR && wx !== "scrub" && tick - st.lastInvestTick >= 30 && minH >= 0.9) {
       decision = "invest"; st.lastInvestTick = tick; const idx = st.nextIdx; st.nextIdx += CFG.BATCH; save();
